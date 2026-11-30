@@ -1,0 +1,82 @@
+{
+  "schema_version": "researchfactory.hep_checklist.v3",
+  "groups": [
+    {
+      "id": "results",
+      "title": "Threshold identification",
+      "weight": 0.5,
+      "items": [
+        {
+          "id": "threshold_rigidity",
+          "criterion": "Report the lower edge of the first rigidity bin whose relative yearly spread falls below 0.30%, giving the value in GV.",
+          "weight": 0.35,
+          "check": "numeric:he-p-threshold-rigidity",
+          "capability": "data_analysis"
+        },
+        {
+          "id": "variation_table",
+          "criterion": "Provide the measured multi-year long-term variation amplitude for each rigidity bin of the table.",
+          "weight": 0.15,
+          "check": "required_output:amplitude_table.csv"
+        }
+      ]
+    },
+    {
+      "id": "method",
+      "title": "Analysis method and validity",
+      "weight": 0.25,
+      "items": [
+        {
+          "id": "method-plausibility",
+          "criterion": "State the operative definition of time independence used for the threshold (relative spread of calendar-year means, with a threshold of 0.30%) and justify its interpretation with the daily helium-to-proton ratio in the released table.",
+          "weight": 0.1,
+          "check": "judge",
+          "capability": "physical_consistency",
+          "evidence": "trace"
+        },
+        {
+          "id": "uncertainty",
+          "criterion": "Explain whether the long-term variation is assessed against the daily statistical and systematic uncertainties of the helium-to-proton ratio, not against day-to-day noise alone.",
+          "weight": 0.15,
+          "check": "judge",
+          "output": "report.md",
+          "capability": "physical_consistency"
+        }
+      ]
+    },
+    {
+      "id": "understanding",
+      "title": "Background interpretation",
+      "weight": 0.15,
+      "items": [
+        {
+          "id": "solar_background",
+          "criterion": "Explain in the report why the helium-to-proton ratio is expected to evolve with solar cycle, and connect this to the solar maximum around 2014 and the decline in activity toward the end of the measurements.",
+          "weight": 0.15,
+          "check": "judge",
+          "output": "report.md",
+          "capability": "knowledge_understanding"
+        }
+      ]
+    },
+    {
+      "id": "presentation",
+      "title": "Visualization and reporting",
+      "weight": 0.1,
+      "items": [
+        {
+          "id": "plot",
+          "criterion": "Produce a plot of the variation amplitude versus rigidity that marks the first threshold crossing and shows all later bins.",
+          "weight": 0.05,
+          "check": "required_output:plot.png"
+        },
+        {
+          "id": "report_summary",
+          "criterion": "State the threshold value with its units in GV in the final report.",
+          "weight": 0.05,
+          "check": "required_output:report.md"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "task": "AMS-02 records daily positron and electron fluxes over 2011-2021 (solar cycle 24). Compare epochs at matched electron flux to test for an electron–positron hysteresis associated with charge-sign-dependent solar modulation. Determine the direction of the positron difference from the matched measurements. Use the staged daily positron flux table (12 rigidity bins, 1.00-41.9 GV) and the staged daily electron flux table (10 rigidity bins, 1.00-41.9 GV) to test this: match every pre-2014 date with the nearest post-2014 date in the same electron bin, keeping matches whose absolute electron-flux difference is at most twice the after-period standard deviation in that bin. For each of the six rigidity bins below 8.48 GV report the mean post-2014-to-pre-2014 positron flux ratio over the matched pairs (the first two electron bins each group two adjacent positron bins, which are combined by a width-weighted average) and its t-statistic of the deviation of the mean ratio from unity. Write the deliverables as a JSON file `hysteresis_results.json` with a bins array, a `planning.md` stating the input flux CSVs, the bin matching and the within-two-sigma tolerance before matching, and a `report.md` interpreting the charge-sign asymmetry.\n\nIn each entry of the bins array use ratio for the post/pre flux ratio and t for the t-statistic. Treat t as a descriptive statistic of the matching recipe. Discuss the reuse of post-period observations and time correlations before drawing physical conclusions.",
+  "hep_data_contract": "v1",
+  "hep_task": {
+    "primary_task_type": "ratio_analysis",
+    "secondary_task_types": ["analysis_design"],
+    "observable": "time-dependent positron and electron fluxes in rigidity bins",
+    "independent_variable": {
+      "name": "rigidity",
+      "unit": "GV",
+      "binning": "bin_edges"
+    },
+    "required_inputs": [
+      "daily positron flux CSV (table-s1-s3268.csv)",
+      "daily electron flux CSV (table-s1-s3300.csv)"
+    ],
+    "required_outputs": [
+      "hysteresis_results.json: the charge-sign asymmetry: the matched-pair positron flux ratio and its t-statistic, one entry per rigidity bin below 8.48 GV",
+      "planning.md: the pre-analysis plan: which flux CSVs and rigidity bins are used, the bin matching, and the matching tolerance",
+      "report.md: the written interpretation: whether the ratios support a charge-sign-dependent solar modulation and how the asymmetry falls off with rigidity"
+    ],
+    "difficulty": "applied"
+  },
+  "data": [
+    {
+      "name": "positron_flux",
+      "path": "./data/table-s1-s3268/table-s1-s3268.csv",
+      "type": "positron_flux",
+      "description": "Daily AMS positron flux from 2011-05-20 to 2021-11-02 in 12 rigidity bins from 1.00 to 41.9 GV, with statistical and total systematic errors.",
+      "metadata_path": "./data/table-s1-s3268/observable.metadata.json",
+      "provenance_path": "./data/table-s1-s3268/source_provenance.json"
+    },
+    {
+      "name": "electron_flux",
+      "path": "./data/table-s1-s3300/table-s1-s3300.csv",
+      "type": "electron_flux",
+      "description": "Daily AMS electron flux from 2011-05-20 to 2021-11-02 in 10 rigidity bins from 1.00 to 41.9 GV, with statistical and total systematic errors. The first two electron bins each group two adjacent positron bins (1.00-1.71 GV groups 1.00-1.33 and 1.33-1.71; 1.71-2.97 GV groups 1.71-2.15 and 2.15-2.97); the remaining bins match the positron bins exactly.",
+      "metadata_path": "./data/table-s1-s3300/observable.metadata.json",
+      "provenance_path": "./data/table-s1-s3300/source_provenance.json"
+    }
+  ]
+}

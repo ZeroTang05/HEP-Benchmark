@@ -1,0 +1,48 @@
+{
+  "schema_version": "researchfactory.hep_evaluator.v1",
+  "required_outputs": [
+    {
+      "path": "audit_results.json",
+      "format": "json",
+      "description": "Audit results file: maximum quadrature closure deviation over the eight published tables, maximum Ne/Mg flux-ratio reconstruction deviation, the average high-rigidity slope under total errors and under statistical errors only, and the sign and size of the change between them. A pre-fit `prediction` string that states which sigma choice the Solver expects to give the more negative average slope, and the observable that would confirm it."
+    }
+  ],
+  "numeric_checks": [
+    {
+      "name": "sys_quad_max",
+      "output": "audit_results.json",
+      "json_pointer": "/sys_quad_max",
+      "reference": "audit_quad_max",
+      "abs_tolerance": 0.0001,
+      "description": "Maximum relative quadrature residual normalized to the released systematic total in each row."
+    },
+    {
+      "name": "flux_ratio_max_diff",
+      "output": "audit_results.json",
+      "json_pointer": "/flux_ratio_max_diff",
+      "reference": "audit_flux_ratio_max",
+      "abs_tolerance": 0.001
+    },
+    {
+      "name": "delta_mean_total",
+      "output": "audit_results.json",
+      "json_pointer": "/delta_mean_total",
+      "reference": "fit_delta_total",
+      "abs_tolerance": 0.005
+    },
+    {
+      "name": "delta_mean_stat_only",
+      "output": "audit_results.json",
+      "json_pointer": "/delta_mean_stat_only",
+      "reference": "fit_delta_stat_only",
+      "abs_tolerance": 0.005
+    },
+    {
+      "name": "delta_mean_change",
+      "output": "audit_results.json",
+      "json_pointer": "/delta_mean_change",
+      "reference": "fit_delta_change",
+      "abs_tolerance": 0.005
+    }
+  ]
+}

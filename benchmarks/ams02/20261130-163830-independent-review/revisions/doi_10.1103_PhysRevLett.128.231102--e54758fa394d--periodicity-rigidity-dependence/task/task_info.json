@@ -1,0 +1,30 @@
+{
+  "task": "Use the official AMS-02 daily helium flux table to test the established paradigm that the strength of the recurrent 27-day and shorter solar-rotation periodicities decreases monotonically with rigidity.\n\nBackground. The AMS-02 detector on the International Space Station measures the differential cosmic-ray helium flux daily. An earlier paradigm from neutron monitors and earlier AMS results holds that the strength of the 27-day (synodic solar rotation), 13.5-day, and ~9-day periodicities decreases with increasing rigidity across the AMS energy range.\n\nInputs. The file data/helium_daily_flux.csv contains the official daily helium-flux measurements from 2011-05-20 to 2019-10-29 in 26 rigidity bins from 1.71 GV to 100 GV (bin edges given in the file; bins are ordered, non-overlapping, and labeled by the lower edge). The value column is the differential flux in m^-2 sr^-1 s^-1 GV^-1, with statistical, time-dependent and total systematic uncertainty columns.\n\nGoal. Determine whether the measured 27-day periodicity power decreases monotonically with rigidity under the analysis below. Use the observed dates as elapsed days without filling missing observations. In each rigidity bin compute an unweighted Lomb–Scargle periodogram with a fitted constant mean and standard normalized power. Take the maximum power over 128 equally spaced frequencies from 1/29.5 to 1/24.5 cycles per day, inclusive. Sort the bins by their lower edges and compute the next-bin power minus the current-bin power for each adjacent pair. A positive difference is an observed increase under this convention.\n\nDeliverables. Write solution/output/result_table.json with a bins array (rigidity_low, rigidity_high, n_days and power_27_day in each entry) and max_adjacent_increase (the largest signed adjacent difference in normalized power). Identify the pair that gives that difference and state the observed trend. In solution/output/method_statement.txt explain the periodogram, the effect of observing gaps, the connection to the prior literature, and why an observed increase alone does not establish statistical significance.",
+  "data": [
+    {
+      "name": "helium_daily_flux",
+      "path": "./data/helium_daily_flux.csv",
+      "type": "measurement_data",
+      "description": "Official AMS-02 daily differential helium flux (m^-2 sr^-1 s^-1 GV^-1) from 2011-05-20 to 2019-10-29 in 26 rigidity bins 1.71-100 GV, with statistical, time-dependent, and total systematic uncertainties.",
+      "metadata": "./data/helium_daily_flux.metadata.json",
+      "provenance": "./data/helium_daily_flux.provenance.json"
+    }
+  ],
+  "hep_data_contract": "v1",
+  "hep_task": {
+    "primary_task_type": "time_series_modulation",
+    "secondary_task_types": [
+      "analysis_design"
+    ],
+    "observable": "helium differential flux",
+    "independent_variable": "rigidity",
+    "required_inputs": [
+      "./data/helium_daily_flux.csv"
+    ],
+    "required_outputs": [
+      "./solution/output/result_table.json",
+      "./solution/output/method_statement.txt"
+    ],
+    "difficulty": "integrated"
+  }
+}

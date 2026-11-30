@@ -1,0 +1,15 @@
+{
+  "schema_version": "researchfactory.hep_evaluator_reference.v1",
+  "values": {
+    "slope_bc_hi": -0.2839,
+    "std_error_bc_hi": 0.0401,
+    "slope_bo_hi": -0.2652,
+    "std_error_bo_hi": 0.0416,
+    "slope_diff_hi": -0.0187,
+    "rmin_hi": 192,
+    "rmax_hi": 3300,
+    "n_bins_bc": 12,
+    "n_bins_bo": 12,
+    "method": "weighted_log_linear_fit_bin_midpoint_combined_error"
+  }
+}

@@ -1,7 +1,30 @@
-# HEP 任务生成与解题流水线
+# HEP Benchmark（高能物理科研能力评测）
 
-项目在本机运行，通过 API（服务接口）调用模型与资料服务。论文、工作区、分析代码、
-图表和评分结果保存在本机。
+本项目将高能物理论文和官方数据做成可独立解答、可评分的科研题。工作流从论文的研究动机、方法和结果中选题，一道题可以通过不同评分项考查多项能力。
+
+## AMS-02 全量题库
+
+截至 **2026 年 11 月 26 日**，31 篇论文生成的 **94 道题**均已完成题目审核。**17 道直接通过，77 道修订后通过**。审核后题库的评分项覆盖八项能力。该批次的独立解题和答卷评分尚未执行。
+
+**2026 年 11 月 30 日**完成独立复核，修订 41 道题。修订文件和逐题依据见 [AMS-02 独立复核修订](benchmarks/ams02/20261130-163830-independent-review/README.md)。
+
+本机的 `runs/README.md` 汇集原始题包、审核后题包和逐题审核报告的入口。`runs/` 随本机实验产物保存。
+
+## 文档和提示词
+
+| 要做的事 | 入口 |
+| --- | --- |
+| 运行、恢复批次，查找产物 | [运行指南](docs/HEP_AUTOMATION_ZH.md) |
+| 切换模型和连接配置 | [模型配置](docs/MODEL_SWITCHING_ZH.md) |
+| 看懂主模型选题和逐题制作的分工 | [出题流程](docs/HEP_TASKGEN_PROMPT_WORKFLOW_ZH.md) |
+| 查看模型实际读取的提示词 | [科研拆题指南](sources/ResearchFactory/researchfactory/taskgen/tasks/researchclawbench/hep_research_playbook.md) · [逐题制作提示词](sources/ResearchFactory/researchfactory/taskgen/tasks/researchclawbench/hep_task_builder.md) · [题目审核提示词](sources/ResearchFactory/researchfactory/taskgen/tasks/researchclawbench/reviewer_SKILL.md) |
+| 核对数据、输出格式与评分约定 | [题包规范](sources/ResearchFactory/researchfactory/taskgen/tasks/researchclawbench/hep_protocol.md) |
+| 看单篇案例和历史试跑 | [单篇案例](docs/HEP_TASKGEN_CASE_ZH.md) · [早期试跑记录](docs/HEP_TASKGEN_ITERATIONS_ZH.md) |
+| 查找代码分工和开发约定 | [流程设计](docs/RCB_HEP_DEEPSEEK_HARNESS_DESIGN.md) · [项目维护规范](sources/ResearchFactory/AGENTS.md) |
+
+## 工作流
+
+项目在本机保存论文、题包和运行结果，通过 API（服务接口）调用模型与资料服务。
 
 ```mermaid
 flowchart LR
@@ -68,8 +91,7 @@ bash scripts/run_ams_hep_batch.sh --limit 1 --through build
 | Jina Reader | `JINA_KEY` | 提取网页正文 |
 | MinerU | `MINERU_TOKEN` | 解析论文正文、公式、图片和表格 |
 
-三个资料服务共用 `.env` 中的凭证。模型切换方法见 [模型配置](MODEL_SWITCHING_ZH.md)。
-论文按内容指纹缓存，完整结果可以重复使用。
+三个资料服务共用 `.env` 中的凭证。论文按内容指纹缓存，完整结果可以重复使用。
 
 ## 主要目录
 
@@ -81,11 +103,11 @@ bash scripts/run_ams_hep_batch.sh --limit 1 --through build
 | `runtime/deepseek-harness/` | 官方运行框架的依赖锁文件和资料服务插件 |
 | `inputs/ams02-publications/target_study_pool.jsonl` | 31 篇 AMS 论文及官方附件链接 |
 | `inputs/target_study_pool.jsonl` | HiggsML、pyhf 的物理论文输入 |
+| `docs/` | 运行指南、流程设计和历史试跑 |
 | `.cache/` | 本机论文、附件和解析缓存 |
 | `runs/` | 任务、审核、解题、评分和验收记录 |
-
-运行方式与结果文件见 [完整流程](HEP_AUTOMATION_ZH.md)。
-代码分工与科学检查见 [设计文档](RCB_HEP_DEEPSEEK_HARNESS_DESIGN.md)。
+| `output/` | 导出的文档与评审材料 |
+| `dist/` | 供部署或迁移的压缩包 |
 
 ## 重新打包
 

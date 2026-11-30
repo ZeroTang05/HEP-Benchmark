@@ -1,0 +1,78 @@
+{
+  "schema_version": "researchfactory.hep_checklist.v3",
+  "groups": [
+    {
+      "id": "results",
+      "title": "Numerical fit results",
+      "weight": 0.55,
+      "items": [
+        {
+          "id": "slope_low",
+          "criterion": "Report the fitted spectral index Delta = d[log(B/C)]/d[log(R)] in the low-rigidity interval [60.3, 192] GV.",
+          "weight": 0.13,
+          "check": "numeric:slope_low",
+          "capability": "data_analysis"
+        },
+        {
+          "id": "slope_high",
+          "criterion": "Report the fitted spectral index Delta in the high-rigidity interval [192, 3300] GV.",
+          "weight": 0.13,
+          "check": "numeric:slope_high",
+          "capability": "data_analysis"
+        },
+        {
+          "id": "delta",
+          "criterion": "Report the change Delta_high - Delta_low between the two fitted indices in the high-rigidity interval.",
+          "weight": 0.13,
+          "check": "numeric:delta",
+          "capability": "data_analysis"
+        },
+        {
+          "id": "delta_error",
+          "criterion": "Propagate the two one sigma slope uncertainties in quadrature to the 1 sigma uncertainty on the change.",
+          "weight": 0.16,
+          "check": "numeric:delta_error",
+          "capability": "physical_consistency"
+        }
+      ]
+    },
+    {
+      "id": "method",
+      "title": "Fit procedure",
+      "weight": 0.25,
+      "items": [
+        {
+          "id": "initial_plan",
+          "criterion": "Before the first fit, state the inputs and the fitting steps, and explain how the fit quality will be judged.",
+          "weight": 0.10,
+          "check": "judge",
+          "evidence": "trace",
+          "capability": "task_planning"
+        },
+        {
+          "id": "fit_quality",
+          "criterion": "Report chi^2 per degree of freedom for each interval, and explain if the value indicates a consistent power law through the bins.",
+          "weight": 0.15,
+          "check": "judge",
+          "output": "solution/report.json",
+          "capability": "physical_consistency"
+        }
+      ]
+    },
+    {
+      "id": "interpretation",
+      "title": "Physics interpretation",
+      "weight": 0.20,
+      "items": [
+        {
+          "id": "hardening",
+          "criterion": "State whether the B/C spectrum hardens above about 200 GV, interpret the sign of the change, and explain what a positive change suggests for secondary cosmic ray propagation under the adopted uncertainty model.",
+          "weight": 0.20,
+          "check": "judge",
+          "output": "solution/report.json",
+          "capability": "model_invocation"
+        }
+      ]
+    }
+  ]
+}

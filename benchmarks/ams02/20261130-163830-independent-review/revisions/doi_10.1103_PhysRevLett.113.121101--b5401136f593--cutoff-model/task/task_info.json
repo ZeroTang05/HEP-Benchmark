@@ -1,0 +1,23 @@
+{
+  "task": "Determine whether the AMS-02 positron fraction data require a finite source scale, and measure that scale. The input is the 66-bin positron fraction measurement from 0.5 to 500 GeV. Fit the minimal model in which the positron and electron fluxes are a diffuse power law plus a common source term with an exponential cutoff: Phi_e+ = C_e+ E^{-gamma_e+} + C_s E^{-gamma_s} exp(-E/E_s) and Phi_e- = C_e- E^{-gamma_e-} + C_s E^{-gamma_s} exp(-E/E_s). The fit uses the positron fraction Phi_e+ / (Phi_e+ + Phi_e-), the total error sqrt(stat^2 + syst^2) for each bin, and the energy range from 1 to 500 GeV. Divide numerator and denominator by E^(-gamma_e-). With E in GeV the ratio becomes f(E) = (D + S) / (1 + D + 2*S), where D = p1 * E^(-0.56), S = p2 * E^(0.72) * exp(-E * q), p1 and p2 are relative normalizations and q = 1/E_s in GeV^-1. The common absolute spectral index cancels. Use the arithmetic bin centers and the bins whose lower edge is at least 1 GeV. Fit p1, p2, and q using the stated total errors, with p1 in [0.001, 0.5], p2 in [0.000001, 0.1], and q in [0, 1] GeV^-1. Refit p1 and p2 with q fixed at zero for the no-cutoff model. In analysis.json report ES_inv_TeVinv (1000 * q) and chi2_dof (cutoff chi-squared divided by N-3). In report.md report both chi-squared values, the respective degrees of freedom N-3 and N-2, and what their comparison supports under the stated error assumptions. Do not rely on published fit values for the 500 GeV data; compute them from the supplied table.",
+  "data": [
+    {
+      "name": "positron_fraction.csv",
+      "path": "./data/positron_fraction.csv",
+      "type": "measurement_data",
+      "description": "AMS-02 positron fraction as a function of energy in 66 bins from 0.5 to 500 GeV. Columns: energy bin edges (Energy_low_GeV, Energy_high_GeV), N_pos, the positron fraction, the per-bin statistical uncertainty sigma_stat, the total systematic uncertainty sigma_syst, and the components of the systematic uncertainty. The fraction in each bin is the number of positrons divided by the number of positrons plus electrons in that bin.",
+      "metadata": "./data/positron_fraction.metadata.json",
+      "provenance": "./data/source_provenance.json"
+    }
+  ],
+  "hep_data_contract": "v1",
+  "hep_task": {
+    "primary_task_type": "spectrum_fit",
+    "secondary_task_types": ["ratio_analysis", "hypothesis_generation"],
+    "observable": "positron_fraction",
+    "independent_variable": "energy",
+    "required_inputs": ["positron_fraction.csv"],
+    "required_outputs": ["analysis.json", "report.md"],
+    "difficulty": "applied"
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "hep_data_contract": "v1",
+  "task": "Decompose the ten-year AMS sulfur flux into the weighted sum Phi(S) = a*Phi(Si) + b*Phi(F) of the primary silicon template and the secondary fluorine template over the 48 shared rigidity bins from 2.15 GV to 3.0 TV. In the framework of the published AMS analysis, a heavy even-Z primary cosmic-ray flux is decomposed as Phi = alpha*Phi(primary) + beta*Phi(secondary), taking silicon as the heavy primary template and fluorine as the heavy secondary template.\n\nInputs: the three official AMS measurement tables SI (sulfur), SV (silicon), SVI (fluorine), each in 48 rigidity bins with per-bin statistical and total systematic errors.\nMethod: (1) load the three tables and verify the shared 48-bin rigidities; (2) form the per-bin total error on the sulfur table sigma(S) = sqrt(stat^2 + systot^2) from the statistical and total-systematic columns; (3) solve the weighted linear least-squares Phi(S) = a*Phi(Si) + b*Phi(F) over all 48 bins with weights 1/sigma(S)^2; (4) report a, b, their uncertainties, the chi-squared and degrees of freedom, and the primary fraction at the rigidity nearest 100 GV computed from the fit parameters using the silicon and fluorine flux in that bin; (5) state the assumption of independent bins and explain how it limits the chi-squared error estimate.\nOutput: a decomposition.json file containing the two weights, the fit quality, the source abundance ratio S/Si from a, and the primary fraction near 100 GV. The per-bin total systematic error of the sulfur table is used to weight the fit, and the public tables do not provide cross-bin or cross-species covariance matrices.\n\nIn decomposition.json use primary-weight and secondary-weight for a and b, primary-weight-error and secondary-weight-error for their uncertainties, chi2-fit for chi-squared divided by degrees of freedom, chi2-dof for the number of degrees of freedom, source-abundance-ratio for S/Si, and primary-fraction-100-gv for the fraction of the fitted total near 100 GV.",
+  "hep_task": {
+    "primary_task_type": "template_decomposition",
+    "secondary_task_types": ["spectrum_fit", "ratio_analysis"],
+    "observable": "differential sulfur cosmic-ray flux",
+    "independent_variable": "rigidity GV",
+    "required_inputs": [
+      "sulfur_flux.csv",
+      "silicon_flux.csv",
+      "fluorine_flux.csv"
+    ],
+    "required_outputs": [
+      "decomposition.json"
+    ],
+    "difficulty": "applied"
+  },
+  "data": [
+    {
+      "name": "sulfur_flux",
+      "path": "./data/sulfur_flux.csv",
+      "type": "measurement_data",
+      "description": "Ten-year AMS measurement table SI of the sulfur differential flux Phi_S in 48 rigidity bins from 2.15 GV to 3.0 TV. Columns are rigidity_min GV, rigidity_max GV, flux, statistical error, acceptance error, unfolding error, rigidity-scale error, and total systematic error. Honors the public source: https://ams02.space/sites/default/files/publication/202302/table-sm-i-S.csv",
+      "metadata": "./data/sulfur_flux.metadata.json",
+      "provenance": "./data/sulfur_flux.provenance.json"
+    },
+    {
+      "name": "silicon_flux",
+      "path": "./data/silicon_flux.csv",
+      "type": "measurement_data",
+      "description": "Ten-year AMS measurement table SV of the silicon differential flux Phi_Si (the heavy primary template) in the same 48 rigidity bins. Honors the public source: https://ams02.space/sites/default/files/publication/202302/table-sm-v-Si.csv",
+      "metadata": "./data/silicon_flux.metadata.json",
+      "provenance": "./data/silicon_flux.provenance.json"
+    },
+    {
+      "name": "fluorine_flux",
+      "path": "./data/fluorine_flux.csv",
+      "type": "measurement_data",
+      "description": "Ten-year AMS measurement table SVI of the fluorine differential flux Phi_F (the heavy secondary template) in the same 48 rigidity bins. Honors the public source: https://ams02.space/sites/default/files/publication/202302/table-sm-vi-F.csv",
+      "metadata": "./data/fluorine_flux.metadata.json",
+      "provenance": "./data/fluorine_flux.provenance.json"
+    }
+  ]
+}

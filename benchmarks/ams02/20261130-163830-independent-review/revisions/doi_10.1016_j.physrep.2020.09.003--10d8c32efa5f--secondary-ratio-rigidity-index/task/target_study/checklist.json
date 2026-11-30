@@ -1,0 +1,64 @@
+{
+  "schema_version": "researchfactory.hep_checklist.v3",
+  "groups": [
+    {
+      "id": "results",
+      "title": "Fitted high-rigidity slopes",
+      "weight": 0.75,
+      "items": [
+        {
+          "id": "slope_bc",
+          "criterion": "Report the signed fitted log-log slope of the AMS-02 boron-to-carbon flux ratio in the high-rigidity range.",
+          "weight": 0.30,
+          "check": "numeric:ratio_bc_slope",
+          "capability": "data_analysis"
+        },
+        {
+          "id": "slope_bo",
+          "criterion": "Report the signed fitted log-log slope of the AMS-02 boron-to-oxygen flux ratio in the high-rigidity range.",
+          "weight": 0.30,
+          "check": "numeric:ratio_bo_slope",
+          "capability": "data_analysis"
+        },
+        {
+          "id": "slope_comparison",
+          "criterion": "Report the difference between the two fitted slopes, compare the two central values and explain why a calibrated uncertainty on the difference requires the covariance between the fitted slopes.",
+          "weight": 0.15,
+          "check": "numeric:ratio_compare",
+          "capability": "physical_consistency"
+        }
+      ]
+    },
+    {
+      "id": "method",
+      "title": "Analysis method and justification",
+      "weight": 0.25,
+      "items": [
+        {
+          "id": "data_loading",
+          "criterion": "Confirm that table-18.csv and table-21.csv were parsed with pandas or Python's csv module and report the number of rows in each table.",
+          "weight": 0.10,
+          "check": "judge",
+          "output": "results.json",
+          "capability": "tool_use"
+        },
+        {
+          "id": "analysis_plan",
+          "criterion": "Before the first fit, identify the inputs (the two ratio CSVs in bin-edged rigidity bins), the high-rigidity range, the bin midpoint convention, the weighted log-linear fit steps and a check of fit quality.",
+          "weight": 0.05,
+          "check": "judge",
+          "evidence": "trace",
+          "capability": "task_planning"
+        },
+        {
+          "id": "limitations",
+          "criterion": "Explain the effect of assuming independent bins and correlated uncertainties for the two ratios at high rigidity.",
+          "weight": 0.10,
+          "check": "judge",
+          "output": "results.json",
+          "capability": "physical_consistency"
+        }
+      ]
+    }
+  ]
+}

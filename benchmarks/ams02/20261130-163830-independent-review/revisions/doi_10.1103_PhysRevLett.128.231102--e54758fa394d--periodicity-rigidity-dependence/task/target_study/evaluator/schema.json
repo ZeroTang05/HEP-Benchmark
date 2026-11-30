@@ -1,0 +1,29 @@
+{
+  "schema_version": "researchfactory.hep_evaluator.v1",
+  "required_outputs": [
+    {
+      "path": "solution/output/result_table.json",
+      "format": "json",
+      "description": "The measured 27-day band power in each rigidity bin, the largest signed adjacent increase and the conclusion.",
+      "required_keys": [
+        "bins",
+        "max_adjacent_increase"
+      ]
+    },
+    {
+      "path": "solution/output/method_statement.txt",
+      "format": "text",
+      "description": "Method, handling of missing observations, prior context, and limits of the descriptive comparison."
+    }
+  ],
+  "numeric_checks": [
+    {
+      "name": "periodicity_increases",
+      "output": "solution/output/result_table.json",
+      "json_pointer": "/max_adjacent_increase",
+      "reference": "max_adjacent_increase",
+      "abs_tolerance": 0.0002,
+      "description": "Largest signed next-bin minus current-bin normalized power over adjacent rigidity bins."
+    }
+  ]
+}

@@ -20,9 +20,6 @@ RELEASE_FILES = (
     ".gitignore",
     ".python-version",
     "README.md",
-    "HEP_AUTOMATION_ZH.md",
-    "MODEL_SWITCHING_ZH.md",
-    "RCB_HEP_DEEPSEEK_HARNESS_DESIGN.md",
     "pyproject.toml",
     "uv.lock",
     "config/model_profiles.json",
@@ -37,6 +34,7 @@ RELEASE_FILES = (
     "sources/ResearchFactory/AGENTS.md",
 )
 SOURCE_GLOBS = (
+    "docs/*.md",
     "scripts/*.py",
     "scripts/*.sh",
     "sources/ResearchFactory/researchfactory/**/*.py",

@@ -1,0 +1,49 @@
+{
+  "schema_version": "researchfactory.hep_evaluator.v1",
+  "required_outputs": [
+    {
+      "path": "solution/power_law.json",
+      "format": "json",
+      "description": "The single power-law fit result on the interval [28.0 GeV, 1 TeV]: the spectral index and its variance, the prefactor C = 10^intercept in units of GeV^-1 m^-2 sr^-1 s^-1, the fit statistic per degree of freedom, the fit bin range and the bin count.",
+      "required_keys": [
+        "gamma",
+        "gamma_variance",
+        "constant",
+        "fit_statistic_dof",
+        "bin_range",
+        "bin_count"
+      ]
+    },
+    {
+      "path": "solution/report.md",
+      "format": "text",
+      "description": "A markdown report describing the fit procedure, the error assumption, and the interpretation of the fit quality."
+    }
+  ],
+  "numeric_checks": [
+    {
+      "name": "slope",
+      "output": "solution/power_law.json",
+      "json_pointer": "/gamma",
+      "reference": "numeric:slope",
+      "abs_tolerance": 0.05,
+      "description": "The spectral index gamma of the single power law over [28.0 GeV, 1 TeV] fitted in log10 space."
+    },
+    {
+      "name": "normalization",
+      "output": "solution/power_law.json",
+      "json_pointer": "/constant",
+      "reference": "numeric:normalization",
+      "abs_tolerance": 50.0,
+      "description": "The power-law prefactor C = 10^intercept at E = 1 GeV in units of GeV^-1 m^-2 sr^-1 s^-1."
+    },
+    {
+      "name": "chi2",
+      "output": "solution/power_law.json",
+      "json_pointer": "/fit_statistic_dof",
+      "reference": "numeric:chi2",
+      "abs_tolerance": 0.3,
+      "description": "The scaled fit statistic per degree of freedom of the weighted log-log power-law fit."
+    }
+  ]
+}

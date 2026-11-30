@@ -25,4 +25,4 @@ bash scripts/run_ams_hep_batch.sh --limit 1
 bash scripts/prepare_ams_papers.sh --workers 2
 ```
 
-完整参数与结果位置见 [HEP 自动流程](../../HEP_AUTOMATION_ZH.md)。
+完整参数与结果位置见 [HEP 自动流程](../../docs/HEP_AUTOMATION_ZH.md)。

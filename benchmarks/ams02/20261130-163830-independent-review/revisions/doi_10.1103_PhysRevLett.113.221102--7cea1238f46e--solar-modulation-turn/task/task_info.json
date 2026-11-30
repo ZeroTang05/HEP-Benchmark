@@ -1,0 +1,39 @@
+{
+  "hep_data_contract": "v1",
+  "hep_task": {
+    "primary_task_type": "ratio_analysis",
+    "secondary_task_types": [
+      "spectrum_fit",
+      "cross_experiment_comparison"
+    ],
+    "observable": "combined_electron_positron_flux",
+    "independent_variable": {
+      "name": "energy",
+      "unit": "GeV",
+      "binning": "bin_edges",
+      "columns": {
+        "low": "energy_min_GeV",
+        "high": "energy_max_GeV"
+      }
+    },
+    "required_inputs": [
+      "./data/flux_table.csv"
+    ],
+    "required_outputs": [
+      "./solution/turn_on.json",
+      "./solution/report.md"
+    ],
+    "difficulty": "applied"
+  },
+  "task": "Measure whether the combined (e+ + e-) flux at low energy is suppressed relative to the high-energy power-law trend of the AMS measurement, and judge whether the turn-on is consistent with solar modulation of the primary particle flux. The only Solver input is the published 74-bin flux table in ./data/flux_table.csv (Table I of Aguilar et al., Phys. Rev. Lett. 113, 221102 (2014)): the differential flux of (e+ + e-) in primary cosmic rays from 0.5 GeV to 1 TeV, with statistical and systematic uncertainties in GeV^-1 m^-2 sr^-1 s^-1. The paper notes that below ~10 GeV the behavior of the flux is affected by solar modulation, that above 20 GeV the effects of solar modulation are insignificant within the current experimental accuracy, and that the flux cannot be described by a single power law over the entire range. Over the published interval [30.2 GeV, 1 TeV], the high-energy trend is Phi = C E^gamma with C = 324.46 GeV^-1 m^-2 sr^-1 s^-1 and gamma = -3.1719 (total uncertainty 0.008, energy-scale uncertainty 0.008). Use gamma and C as the extrapolation model. Evaluate the ratio R of the measured flux to the extrapolation at the bin centered on 5.24 GeV, and store the predicted flux, the measured flux, and R in solution/turn_on.json under the field names predicted_flux, measured_flux, and ratio_at_5_24gev. In report.md, explain the turn-on energy and discuss whether the low-energy suppression is consistent with solar modulation of the high-energy trend or with new physics sources feeding the flux.",
+  "data": [
+    {
+      "name": "combined_flux_table",
+      "path": "./data/flux_table.csv",
+      "type": "measurement_table",
+      "description": "Published measurement (Aguilar et al. PRL 113, 221102 (2014)): the combined (e+ + e-) differential flux in primary cosmic rays, measured in 74 energy bins from 0.5 GeV to 1 TeV, with statistical and systematic uncertainties. Column units are GeV for energy and GeV^-1 m^-2 sr^-1 s^-1 for the flux.",
+      "metadata": "./data/flux_table.metadata.json",
+      "provenance": "./data/flux_table.source_provenance.json"
+    }
+  ]
+}

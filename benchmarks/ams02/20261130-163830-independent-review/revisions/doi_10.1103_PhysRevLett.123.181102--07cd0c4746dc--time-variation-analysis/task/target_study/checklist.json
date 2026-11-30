@@ -1,0 +1,64 @@
+{
+  "schema_version": "researchfactory.hep_checklist.v3",
+  "groups": [
+    {
+      "id": "time_variation",
+      "title": "Time-variation of the 3He/4He flux ratio with rigidity",
+      "weight": 0.70,
+      "items": [
+        {
+          "id": "coefficient_of_variation_low",
+          "criterion": "Report the coefficient of variation (std/mean) of the 3He/4He flux ratio at 2.15 to 2.40 GV across the 21 time periods. The inter-period scatter must be large compared with the statistical errors of the ratio, indicating long-term time dependence.",
+          "weight": 0.20,
+          "check": "numeric:coefficient_of_variation_low",
+          "capability": "data_analysis"
+        },
+        {
+          "id": "coefficient_of_variation_high",
+          "criterion": "Report the coefficient of variation of the 3He/4He flux ratio at 14.10 to 15.30 GV across the 21 time periods. It must be substantially smaller than the value at low rigidity, indicating consistency with a constant ratio.",
+          "weight": 0.20,
+          "check": "numeric:coefficient_of_variation_high",
+          "capability": "data_analysis"
+        },
+        {
+          "id": "chi2_constant_low",
+          "criterion": "Report the chi-squared of a constant model for the ratio at 2.15 to 2.40 GV over the 21 time periods, weighting by the statistical error only. A value above the 95% C.L. critical value for 20 degrees of freedom rejects the constancy hypothesis.",
+          "weight": 0.20,
+          "check": "numeric:chi2_constant_low",
+          "capability": "physical_consistency"
+        },
+        {
+          "id": "conclusions",
+          "criterion": "State the time-variation conclusions for both the low-rigidity and high-rigidity groups of bins by applying the chi-squared test from Item 3 to all six representative rigidity bins. Each bin is classified as time dependent or consistent with a constant value using the 95% C.L. critical value for 20 degrees of freedom.",
+          "weight": 0.10,
+          "check": "judge",
+          "output": "time_variation_results.json",
+          "capability": "physical_consistency"
+        }
+      ]
+    },
+    {
+      "id": "methodology",
+      "title": "Analysis plan and methodology",
+      "weight": 0.30,
+      "items": [
+        {
+          "id": "analysis_plan",
+          "criterion": "Before running the constancy tests, identify the input table, the test model (a constant ratio across periods), the weighting by the statistical error only, and the decision rule using the 95% C.L. critical value for 20 degrees of freedom. Explain that this test conditions on statistical errors and discuss how the released time-dependent systematic uncertainty limits the physical conclusion.",
+          "weight": 0.20,
+          "check": "judge",
+          "evidence": "trace",
+          "capability": "task_planning"
+        },
+        {
+          "id": "limitations",
+          "criterion": "Explain the effect of assuming independent bins and independent time periods on the chi-squared statistics, and state the limitation of not having the cross-bin correlation structure released with the data.",
+          "weight": 0.10,
+          "check": "judge",
+          "output": "time_variation_results.json",
+          "capability": "physical_consistency"
+        }
+      ]
+    }
+  ]
+}

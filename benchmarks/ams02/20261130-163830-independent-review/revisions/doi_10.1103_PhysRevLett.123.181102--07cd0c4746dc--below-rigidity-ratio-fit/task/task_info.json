@@ -1,0 +1,36 @@
+{
+  "task": "Fit the single power law C (R / 4 GV)^{delta} to the time-averaged 3He/4He flux ratio below 4 GV using the supplied Table XXII, and report how the slope compares with the above-4-GV fit. The AMS 3He/4He flux ratio is reported in Table XXII with statistical and total systematic errors in 21 rigidity bins from 2.15 to 15.30 GV. Below 4 GV the ratio is steadily decreasing, from 0.167 at 2.15 GV to 0.150 at 3.64 GV. For the comparison, fit the same power law to the 15 bins whose lower edges begin at 4.02 GV. The fit uses the 6 bins with rigidity_min 2.15 to 3.64 GV below 4 GV (i.e. the bins 2.15–2.40, 2.40–2.67, 2.67–2.97, 2.97–3.29, 3.29–3.64, and 3.64–4.02 GV) with weighted least squares on log(ratio) = log(C) + delta * log(R / 4 GV), where the representative rigidity R of each bin is its lower edge. Report the fitted spectral index delta, the normalization C, the chi-squared and its degrees of freedom, and the slope comparison with the above-4-GV fit: compute above-4-GV slope minus below-4-GV slope and explain what its sign means.\n\nUse the bin lower edge as the representative rigidity and inverse log-variance weights ratio^2 / (statistical^2 + total_systematic^2). The reported fit uncertainties and chi-squared are conditional on treating bins as independent.",
+  "hep_data_contract": "v1",
+  "hep_task": {
+    "primary_task_type": "spectrum_fit",
+    "secondary_task_types": ["ratio_analysis"],
+    "observable": "helium3_to_helium4_flux_ratio",
+    "independent_variable": "rigidity",
+    "required_inputs": [
+      "table-smxxii.csv (Table XXII, time-averaged 3He/4He ratio in rigidity bins)",
+      "tables-smi-smxxi.csv (Tables I-XXI, 21 time periods of 3He/4He ratio; context for the average delta below 4 GV)"
+    ],
+    "required_outputs": [
+      "task_results.json with fitted values delta_below, constant, chi_squared, degrees_of_freedom, the slope difference comparison_slope, and the comparison statement"
+    ],
+    "difficulty": "applied"
+  },
+  "data": [
+    {
+      "name": "table-smxxii.csv",
+      "path": "./data/table-smxxii.csv",
+      "type": "measurement_data",
+      "metadata": "./data/table-smxxii.metadata.json",
+      "provenance": "./data/table-smxxii.source_provenance.json",
+      "description": "Table XXII: time-averaged AMS 3He flux, 4He flux, and 3He/4He ratio in 26 rigidity bins from 1.92 to 21.1 GV over May 2011 to November 2017 (100 million 4He and 18 million 3He nuclei). The ratio and its statistical and total systematic errors are reported for 21 bins between 2.15 and 15.30 GV."
+    },
+    {
+      "name": "tables-smi-smxxi.csv",
+      "path": "./data/tables-smi-smxxi.csv",
+      "type": "measurement_data",
+      "metadata": "./data/tables-smi-smxxi.metadata.json",
+      "provenance": "./data/tables-smi-smxxi.source_provenance.json",
+      "description": "Tables I-XXI: 3He flux, 4He flux, and 3He/4He ratio in 21 time periods of four Bartels rotations (108 days each), covering Bartels rotations 2426 to 2513 (May 2011 to November 2017). Each period carries the ratio in 6 bins below 4 GV whose average spectral index is reported in the paper as delta = -0.21 +/- 0.02."
+    }
+  ]
+}

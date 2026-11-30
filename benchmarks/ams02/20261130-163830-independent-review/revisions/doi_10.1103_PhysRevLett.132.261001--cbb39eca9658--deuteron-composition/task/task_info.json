@@ -1,0 +1,31 @@
+{
+  "hep_data_contract": "v1",
+  "task": "Fit the time-averaged cosmic-ray deuteron flux as Phi_D = a * Phi_4He + b * Phi_3He using the rigidity bins whose midpoint exceeds 4.5 GV. Use the published deuteron flux error (statistical and systematic in quadrature). Here a and b are dimensionless scale coefficients for the 4He primary template and the 3He secondary template, respectively. They are normalized to their respective template fluxes.\n\nBefore fitting, state the inputs, the fitting steps, a fit-quality check and a prediction about the template contributions, including what observation would weaken it. Write results.json with the fields primary_template_coefficient (a), secondary_template_coefficient (b), primary_template_coefficient_uncertainty, secondary_template_coefficient_uncertainty, chi2_per_dof, and interpretation. In interpretation, explain the two fitted contributions and how shared systematic errors across rigidity bins limit uncertainties obtained by treating the bins as independent.",
+  "hep_task": {
+    "primary_task_type": "template_decomposition",
+    "secondary_task_types": ["spectrum_fit"],
+    "observable": "deuteron_flux",
+    "independent_variable": "rigidity GV bin_edges",
+    "required_inputs": ["D_flux", "helium_fluxes"],
+    "required_outputs": ["results.json"],
+    "difficulty": "applied"
+  },
+  "data": [
+    {
+      "name": "D_flux",
+      "path": "./data/003-table-s100.csv",
+      "type": "measurement_data",
+      "description": "Time-averaged AMS deuteron flux and its error budget (statistical, acceptance, unfolding and total systematic uncertainty) in 26 rigidity bins from 1.92 to 21.1 GV.",
+      "metadata": "./data/003-table-s100.metadata.json",
+      "provenance": "./data/source_provenance.json"
+    },
+    {
+      "name": "helium_fluxes",
+      "path": "./data/005-table-s102.csv",
+      "type": "measurement_data",
+      "description": "Time-averaged AMS 4He flux, 3He flux and their statistical and systematic uncertainties in the same 26 rigidity bins from 1.92 to 21.1 GV. The 4He flux is the primary template and the 3He flux is the secondary template of the fit.",
+      "metadata": "./data/005-table-s102.metadata.json",
+      "provenance": "./data/source_provenance.json"
+    }
+  ]
+}

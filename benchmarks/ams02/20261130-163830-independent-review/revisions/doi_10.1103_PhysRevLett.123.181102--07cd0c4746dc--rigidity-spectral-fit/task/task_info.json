@@ -1,0 +1,35 @@
+{
+  "task": "Fit the single power law C (R / 4 GV)^{Delta} to the time-averaged 3He/4He flux ratio measured above 4 GV in rigidity and determine the spectral index Delta, the normalization C, and the quality of the fit.\n\nTable XXII of the AMS 3He and 4He flux measurement (supplemental Material) gives the time-averaged 3He flux, 4He flux, and their 3He/4He ratio in 26 rigidity bins from 1.92 to 21.1 GV, collected from May 2011 to November 2017 with 100 million 4He and 18 million 3He nuclei. The ratio is reported for 21 bins from 2.15 to 15.30 GV with statistical and total systematic errors.\n\nFit log(ratio) = log(C) + Delta * log(R / 4 GV) using weighted least squares on the 15 rigidity bins with rigidity from 4.02 to 15.30 GV. Use weights 1/sigma_log^2 with sigma_log = sqrt(statistical^2 + total_systematic^2) / ratio. Report Delta as a signed negative number together with the normalization C, the chi-squared, the degrees of freedom, and the reduced chi-squared.\n\nWrite the result as task1_results.json in the solution directory with the fields: delta, constant, chi_squared, degrees_of_fredom, and reduced_chi_squared.\n\nUse the bin lower edge as the representative rigidity and inverse log-variance weights ratio^2 / (statistical^2 + total_systematic^2). The reported fit uncertainties and chi-squared are conditional on treating bins as independent.",
+  "hep_data_contract": "v1",
+  "hep_task": {
+    "primary_task_type": "spectrum_fit",
+    "secondary_task_types": ["ratio_analysis"],
+    "observable": "helium3_to_helium4_flux_ratio",
+    "independent_variable": "rigidity",
+    "required_inputs": [
+      "table-smxxii.csv (Table XXII, time-averaged 3He/4He ratio in rigidity bins)"
+    ],
+    "required_outputs": [
+      "task1_results.json with the fitted power-law values delta, constant, chi_squared, degrees_of_fredom, and reduced_chi_squared"
+    ],
+    "difficulty": "applied"
+  },
+  "data": [
+    {
+      "name": "table-smxxii.csv",
+      "path": "./data/table-smxxii.csv",
+      "type": "measurement_data",
+      "metadata": "./data/table-smxxii.metadata.json",
+      "provenance": "./data/table-smxxii.source_provenance.json",
+      "description": "Table XXII of the AMS 3He/4He flux measurement: time-averaged 3He flux, 4He flux, and their 3He/4He ratio in 26 rigidity bins from 1.92 to 21.1 GV over May 2011 to November 2017 (100 million 4He and 18 million 3He nuclei). The ratio and its statistical and total systematic errors are reported for 21 bins between 2.15 and 15.30 GV. Columns: rigidity_min GV, rigidity_max GV, helium3_flux, flux errors, helium4_flux, flux errors, ratio, and ratio errors."
+    },
+    {
+      "name": "tables-smi-smxxi.csv",
+      "path": "./data/tables-smi-smxxi.csv",
+      "type": "measurement_data",
+      "metadata": "./data/tables-smi-smxxi.metadata.json",
+      "provenance": "./data/tables-smi-smxxi.source_provenance.json",
+      "description": "Tables I-XXI of the AMS 3He and 4He flux measurement: 3He flux, 4He flux, and the 3He/4He ratio in 21 time periods of four Bartels rotations (108 days each), covering Bartels rotations 2426 to 2513 (May 2011 to November 2017). Each period carries the ratio in 6 rigidity bins below 4 GV."
+    }
+  ]
+}

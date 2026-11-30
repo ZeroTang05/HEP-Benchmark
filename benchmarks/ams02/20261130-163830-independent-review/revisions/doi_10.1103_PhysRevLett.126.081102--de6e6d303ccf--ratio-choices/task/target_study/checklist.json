@@ -1,0 +1,69 @@
+{
+  "schema_version": "researchfactory.hep_checklist.v3",
+  "groups": [
+    {
+      "id": "plan",
+      "title": "Analysis plan for the ratio comparison",
+      "weight": 0.75,
+      "items": [
+        {
+          "id": "ratio-choice",
+          "criterion": "Name which of the published fluorine ratio tables best separates the heavy and light secondary propagation classes and explain why the two compare differently.",
+          "weight": 0.30,
+          "check": "judge",
+          "output": "report.md",
+          "capability": "analysis_design"
+        },
+        {
+          "id": "model-choice",
+          "criterion": "State a transition formula for the ratio and justify the fit window, explaining how the rigidity bins and their error budget constrain the choice.",
+          "weight": 0.25,
+          "check": "judge",
+          "output": "report.md",
+          "capability": "analysis_design"
+        },
+        {
+          "id": "falsification",
+          "criterion": "State what observed dependence in the chosen ratio would count as evidence against equal propagation of the heavy and light secondary classes. Explain how the comparison would distinguish this dependence from fluctuations under the adopted uncertainty assumptions.",
+          "weight": 0.20,
+          "check": "judge",
+          "output": "report.md",
+          "capability": "hypothesis_generation"
+        }
+      ]
+    },
+    {
+      "id": "evidence",
+      "title": "Evidence for the planning steps",
+      "weight": 0.25,
+      "items": [
+        {
+          "id": "initial-context",
+          "criterion": "Show that the plan records the rigidity range and the error types before interpreting the ratio comparison.",
+          "weight": 0.10,
+          "check": "judge",
+          "output": "report.md",
+          "capability": "task_planning",
+          "evidence": "trace"
+        },
+        {
+          "id": "prior-evidence",
+          "criterion": "Show that the plan names which prior measurements of light and heavy cosmic rays frame the comparison.",
+          "weight": 0.08,
+          "check": "judge",
+          "output": "report.md",
+          "capability": "knowledge_understanding",
+          "evidence": "trace"
+        },
+        {
+          "id": "limitations",
+          "criterion": "Explain at least one assumption about the bins or the rigidity coordinate that would change the comparison and how it would change it.",
+          "weight": 0.07,
+          "check": "judge",
+          "output": "report.md",
+          "capability": "physical_consistency"
+        }
+      ]
+    }
+  ]
+}

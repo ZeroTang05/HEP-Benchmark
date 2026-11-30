@@ -1,0 +1,70 @@
+{
+  "schema_version": "researchfactory.hep_checklist.v3",
+  "groups": [
+    {
+      "id": "audit_closure",
+      "title": "Error-budget consistency audit",
+      "weight": 0.40,
+      "items": [
+        {
+          "id": "sys_quad_max",
+          "criterion": "Report the published quadrature closure deviation: the maximum over tables SI–SVIII of |sqrt(acc^2 + unf^2 + scale^2) - systematic_total| / systematic_total.",
+          "weight": 0.20,
+          "check": "numeric:sys_quad_max",
+          "capability": "physical_consistency"
+        },
+        {
+          "id": "flux_ratio_max_diff",
+          "criterion": "Recompute the Ne/Mg ratio from the neon and magnesium flux tables and report the maximum deviation from the published Table SIV, consistent within 1e-3.",
+          "weight": 0.20,
+          "check": "numeric:flux_ratio_max_diff",
+          "capability": "physical_consistency"
+        }
+      ]
+    },
+    {
+      "id": "fit_results",
+      "title": "High-rigidity slope audit",
+      "weight": 0.50,
+      "items": [
+        {
+          "id": "delta_mean_total",
+          "criterion": "Report the inverse-variance weighted average of the two-branch power-law high-rigidity slope delta from Eq. (4) fits to the Ne/O, Mg/O, and Si/O ratios over the 41 bins with lower rigidity above 20 GV, with sigma_i set to the statistical and total systematic errors added in quadrature.",
+          "weight": 0.20,
+          "check": "numeric:delta_mean_total",
+          "capability": "analysis_design"
+        },
+        {
+          "id": "delta_mean_stat_only",
+          "criterion": "Report the same weighted average fitted with the statistical error column only, and give the signed change relative to the total-error fit.",
+          "weight": 0.20,
+          "check": "numeric:delta_mean_stat_only",
+          "capability": "analysis_design"
+        },
+        {
+          "id": "delta_mean_change",
+          "criterion": "Report the signed difference delta_mean_stat_only -- delta_mean_total as a dimensionless number with its sign, and state whether the average high-rigidity slope becomes more negative or less negative.",
+          "weight": 0.10,
+          "check": "numeric:delta_mean_change",
+          "capability": "analysis_design"
+        }
+      ]
+    },
+    {
+      "id": "interpretation",
+      "title": "Physical interpretation",
+      "weight": 0.10,
+      "items": [
+        {
+          "id": "direction_prediction",
+          "criterion": "Before reporting the fitted values, place a written prediction in the `prediction` field of `audit_results.json`: which of the two sigma choices (total error or statistical error only) would push the inverse-variance weighted average of the three delta values more negative, and what observable would confirm the direction.",
+          "weight": 0.10,
+          "check": "judge",
+          "output": "audit_results.json",
+          "capability": "analysis_design",
+          "evidence": "trace"
+        }
+      ]
+    }
+  ]
+}

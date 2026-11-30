@@ -1,0 +1,31 @@
+{
+  "task": "The AMS-02 experiment measured the neon, magnesium, and silicon primary cosmic-ray fluxes in 66 non-overlapping rigidity bins spanning 2.15 GV to 3.0 TV. The supplied tables report the neon-to-magnesium and silicon-to-magnesium flux ratios together with their statistical and total systematic errors over identical rigidity bins. This task asks whether the Ne/Mg and Si/Mg ratios develop a constant rigidity dependence above a transition rigidity R0, and at what rigidity the three primary cosmic rays share the same rigidity dependence. Fit the broken power law f(R) = k (R/R0)^Delta for R <= R0 and f(R) = k for R > R0 by minimizing chi2 = sum_i (y_i - f(R_i))^2 / sigma_i^2 at the lower bin edges, where R_i is the value of the rigidity_min GV column, y_i the ratio column value, and sigma_i = sqrt(stat_i^2 + sys_i^2) built from the published statistical and total systematic error columns. Fit all 66 bins of the neon-to-magnesium ratio table. Fit the 55 bins with lower bin edge (rigidity_min GV) strictly above 6 GV of the silicon-to-magnesium ratio table. Report the fitted normalization k, the transition rigidity R0 in GV, the low-rigidity exponent Delta, and the achieved chi-square of each fit in a JSON file named fitted_ratio_break_report.json, and state the rigidity above which Ne, Mg, and Si have the same rigidity dependence. Use the field names k_ne_mg, r0_ne_mg, delta_ne_mg, chi2_ne_mg, k_si_mg, r0_si_mg, delta_si_mg, chi2_si_mg in the report, with R0 in GV, k and Delta dimensionless, and the chi-square dimensionless.",
+  "data": [
+    {
+      "name": "neon_to_magnesium_ratio.csv",
+      "path": "./data/004-table-siv.csv",
+      "type": "measurement_data",
+      "description": "Neon-to-magnesium flux ratio with statistical, acceptance, unfolding, and rigidity-scale error components plus the total systematic error column, over 66 non-overlapping rigidity bins from 2.15 GV to 3.0 TV. Bin edges are given by the rigidity_min GV and rigidity_max GV columns.",
+      "metadata": "./data/004-table-siv.metadata.json",
+      "provenance": "./data/source_provenance.json"
+    },
+    {
+      "name": "silicon_to_magnesium_ratio.csv",
+      "path": "./data/005-table-sv.csv",
+      "type": "measurement_data",
+      "description": "Silicon-to-magnesium flux ratio with statistical, acceptance, unfolding, and rigidity-scale error components plus the total systematic error column, over the same 66 rigidity bins from 2.15 GV to 3.0 TV. Bin edges are given by the rigidity_min GV and rigidity_max GV columns.",
+      "metadata": "./data/005-table-sv.metadata.json",
+      "provenance": "./data/source_provenance.json"
+    }
+  ],
+  "hep_data_contract": "v1",
+  "hep_task": {
+    "primary_task_type": "ratio_analysis",
+    "secondary_task_types": ["spectrum_fit"],
+    "observable": "flux ratio of neon to magnesium and silicon to magnesium",
+    "independent_variable": "rigidity in GV",
+    "required_inputs": ["neon_to_magnesium_ratio.csv", "silicon_to_magnesium_ratio.csv"],
+    "required_outputs": ["fitted_ratio_break_report.json"],
+    "difficulty": "applied"
+  }
+}

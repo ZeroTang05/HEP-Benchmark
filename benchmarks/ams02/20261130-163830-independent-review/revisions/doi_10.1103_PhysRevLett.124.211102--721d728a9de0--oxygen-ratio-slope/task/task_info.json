@@ -1,0 +1,39 @@
+{
+  "task": "The AMS-02 experiment measured the primary cosmic-ray fluxes of neon, magnesium, and silicon in 66 non-overlapping rigidity bins spanning 2.15 GV to 3.0 TV. The supplied supplementary tables report the neon-to-oxygen, magnesium-to-oxygen, and silicon-to-oxygen flux ratios together with their statistical and total systematic errors over the same 66 bins, with bin edges in the rigidity_min GV and rigidity_max GV columns.\n\nThe goal is to test whether the rigidity dependence of Ne, Mg, and Si above 86.5 GV is common to all three. The model used is a two-branch power law with the break fixed at 86.5 GV and a continuous normalization at the break:\n\nratio(R) = C (R/86.5 GV)^Delta   for R <= 86.5 GV\nratio(R) = C (R/86.5 GV)^delta    for R > 86.5 GV\n\nFit the model to each ratio table by chi-squared minimization\n\nchi2 = sum_i (y_i - f(R_i))^2 / sigma_i^2\n\nover the 41 bins whose lower bin edge (column rigidity_min GV) is above 20 GV, with sigma_i = sqrt(stat_i^2 + sys_i^2) built from the published statistical and total systematic error columns.\n\nReport the fitted high-rigidity exponent delta for each of the three ratios and the inverse-variance weighted average of the three, with weights 1/sigma_i^2 where sigma_i is the fitted standard error of each slope. Write the results to ratio_slope_fit_report.json and report the separation from zero in units of standard error under the specified diagonal approximation. The three ratios share the oxygen flux, and their cross-covariances are unavailable. Explain why the resulting separation depends on treating the slope estimates as independent. The physical target is whether the high-rigidity slope of Ne, Mg, Si is in a different class from that of He, C, O, whose rigidity dependence is compatible with a constant.",
+  "data": [
+    {
+      "name": "neon_to_oxygen_ratio",
+      "path": "./data/006-table-svi.csv",
+      "type": "measurement_data",
+      "description": "Neon-to-oxygen flux ratio with statistical, acceptance, unfolding, and rigidity-scale error components plus the total systematic error column, over 66 non-overlapping rigidity bins from 2.15 GV to 3.0 TV. Bin edges are the rigidity_min GV and rigidity_max GV columns.",
+      "metadata": "./data/006-table-svi.metadata.json",
+      "provenance": "./data/source_provenance.json"
+    },
+    {
+      "name": "magnesium_to_oxygen_ratio",
+      "path": "./data/007-table-svii.csv",
+      "type": "measurement_data",
+      "description": "Magnesium-to-oxygen flux ratio with statistical, acceptance, unfolding, and rigidity-scale error components plus the total systematic error column, over the same 66 non-overlapping rigidity bins from 2.15 GV to 3.0 TV. Bin edges are the rigidity_min GV and rigidity_max GV columns.",
+      "metadata": "./data/007-table-svii.metadata.json",
+      "provenance": "./data/source_provenance.json"
+    },
+    {
+      "name": "silicon_to_oxygen_ratio",
+      "path": "./data/008-table-sviii.csv",
+      "type": "measurement_data",
+      "description": "Silicon-to-oxygen flux ratio with statistical, acceptance, unfolding, and rigidity-scale error components plus the total systematic error column, over the same 66 non-overlapping rigidity bins from 2.15 GV to 3.0 TV. Bin edges are the rigidity_min GV and rigidity_max GV columns.",
+      "metadata": "./data/008-table-sviii.metadata.json",
+      "provenance": "./data/source_provenance.json"
+    }
+  ],
+  "hep_data_contract": "v1",
+  "hep_task": {
+    "primary_task_type": "ratio_analysis",
+    "secondary_task_types": ["spectrum_fit"],
+    "observable": "flux ratio of neon, magnesium, and silicon relative to oxygen",
+    "independent_variable": "rigidity in GV",
+    "required_inputs": ["006-table-svi.csv", "007-table-svii.csv", "008-table-sviii.csv"],
+    "required_outputs": ["ratio_slope_fit_report.json"],
+    "difficulty": "applied"
+  }
+}

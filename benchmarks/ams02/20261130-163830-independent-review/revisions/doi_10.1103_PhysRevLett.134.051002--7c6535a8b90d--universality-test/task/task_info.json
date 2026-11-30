@@ -1,0 +1,91 @@
+{
+  "task": "The Alpha Magnetic Spectrometer reports the 11-year time-averaged differential fluxes and the per-Bartels-rotation (BR; 27 days) differential fluxes of the antiproton, the proton, the electron and the positron over the rigidity range 1.00 to 41.9 GV. From the 13-BR moving-average fluxes over 11 years, the magnitude of the flux temporal variation M is defined in each rigidity bin as the ratio between the maximum and the minimum of that moving average. From the 11-year time-averaged fluxes, the spectral index gamma is d[log(Phi)]/d[log(R)] evaluated in a sliding window covering the first 5 fine bins of each particle's 11-year average table. The antiproton flux increases with rigidity below roughly 3 GV (so gamma of the antiproton is positive) while the proton, electron and positron fluxes decrease with rigidity in that region (so gamma of the other three particles is negative).\n\nThe assignment is to test whether the difference in the magnitude of the flux temporal variation between the negatively charged pair (antiproton and electron) and the positively charged pair (proton and positron) is driven by the spectral shape rather than by the sign of the particle charge. Form the two ratios\n\n  ratio_neg = [M(e-) - M(pbar)] / [gamma(e-) - gamma(pbar)]\n  ratio_pos = [M(e+) - M(p)] / [gamma(e+) - gamma(p)]\n\nin the lowest rigidity bin [1.00, 1.92] GV of the per-Bartels-rotation tables, where both the time series and the 11-year averages are defined for all four particles, and compare them. The electron and positron 11-year average tables begin at 1.01 GV, so their first 5 fine bins span [1.01, 2.31] GV, while the antiproton and proton first 5 fine bins span [1.00, 1.92] GV.\n\nDeliverables:\n(a) universality.json, the two numeric fields ratio_neg and ratio_pos at the [1.00, 1.92] GV bin;\n(b) universality.md, the text report in which you (i) state the hypothesis under which the two ratios must be equal, (ii) report the two ratios and the rigidity bin used, (iii) state the expected sign of each ratio and explain why, and (iv) name the specific measurable result that would falsify the claim that the spectral shape, and not the charge sign, drives the variation-magnitude difference between the pairs.\n\nRead the official tables in task/data/ with pandas or Python's csv module, preserve the units and uncertainties of the released measurements, and reproduce the numbers from the data itself.",
+  "hep_data_contract": "v1",
+  "hep_task": {
+    "primary_task_type": "hypothesis_generation",
+    "secondary_task_types": ["analysis_design"],
+    "observable": "flux temporal variation magnitude compared between charge-sign pairs",
+    "independent_variable": "rigidity (GV)",
+    "required_inputs": [
+      "pbar-br-table.csv",
+      "p-br-table.csv",
+      "electron-br-table.csv",
+      "positron-br-table.csv",
+      "pbar-avg-table.csv",
+      "p-avg-table.csv",
+      "electron-avg-table.csv",
+      "positron-avg-table.csv"
+    ],
+    "required_outputs": [
+      "universality.json",
+      "universality.md"
+    ],
+    "difficulty": "applied"
+  },
+  "data": [
+    {
+      "name": "pbar-br-table.csv",
+      "path": "./data/pbar-br-table.csv",
+      "type": "measurement_data",
+      "description": "Antiproton differential flux per Bartels rotation in the 11 rigidity bins from 1.00 to 41.9 GV, with statistical and total systematic errors. The 13-BR moving averages of the lowest bin define the antiproton variation magnitude M.",
+      "metadata": "./data/pbar-br-table.metadata.json",
+      "provenance": "./data/pbar-br-table.provenance.json"
+    },
+    {
+      "name": "p-br-table.csv",
+      "path": "./data/p-br-table.csv",
+      "type": "measurement_data",
+      "description": "Proton differential flux per Bartels rotation in the 11 rigidity bins from 1.00 to 41.9 GV, with statistical and total systematic errors. The 13-BR moving averages of the lowest bin define the variation magnitude M.",
+      "metadata": "./data/p-br-table.metadata.json",
+      "provenance": "./data/p-br-table.provenance.json"
+    },
+    {
+      "name": "electron-br-table.csv",
+      "path": "./data/electron-br-table.csv",
+      "type": "measurement_data",
+      "description": "Electron differential flux per Bartels rotation in the 11 rigidity bins from 1.00 to 41.9 GV, with statistical and total systematic errors. The 13-BR moving averages of the lowest bin define the variation magnitude M.",
+      "metadata": "./data/electron-br-table.metadata.json",
+      "provenance": "./data/electron-br-table.provenance.json"
+    },
+    {
+      "name": "positron-br-table.csv",
+      "path": "./data/positron-br-table.csv",
+      "type": "measurement_data",
+      "description": "Positron differential flux per Bartels rotation in the 11 rigidity bins from 1.00 to 41.9 GV, with statistical and total systematic errors. The 13-BR moving averages of the lowest bin define the variation magnitude M.",
+      "metadata": "./data/positron-br-table.metadata.json",
+      "provenance": "./data/positron-br-table.provenance.json"
+    },
+    {
+      "name": "pbar-avg-table.csv",
+      "path": "./data/pbar-avg-table.csv",
+      "type": "measurement_data",
+      "description": "11-year time-averaged antiproton differential flux in 40 fine rigidity bins below 41.9 GV, with statistical and total systematic errors. The sliding window of 5 fine bins defines the antiproton spectral index gamma. The antiproton flux increases with rigidity below about 3 GV.",
+      "metadata": "./data/pbar-avg-table.metadata.json",
+      "provenance": "./data/pbar-avg-table.provenance.json"
+    },
+    {
+      "name": "p-avg-table.csv",
+      "path": "./data/p-avg-table.csv",
+      "type": "measurement_data",
+      "description": "11-year time-averaged proton differential flux in 52 fine rigidity bins below 100 GV, with statistical and total systematic errors. The sliding window of 5 fine bins defines the proton spectral index gamma.",
+      "metadata": "./data/p-avg-table.metadata.json",
+      "provenance": "./data/p-avg-table.provenance.json"
+    },
+    {
+      "name": "electron-avg-table.csv",
+      "path": "./data/electron-avg-table.csv",
+      "type": "measurement_data",
+      "description": "11-year time-averaged electron differential flux in 47 fine rigidity bins below 44 GV, with statistical and total systematic errors. The sliding window of 5 fine bins defines the electron spectral index gamma.",
+      "metadata": "./data/electron-avg-table.metadata.json",
+      "provenance": "./data/electron-avg-table.provenance.json"
+    },
+    {
+      "name": "positron-avg-table.csv",
+      "path": "./data/positron-avg-table.csv",
+      "type": "measurement_data",
+      "description": "11-year time-averaged positron differential flux in 47 fine rigidity bins below 44 GV, with statistical and total systematic errors. The sliding window of 5 fine bins defines the positron spectral index gamma.",
+      "metadata": "./data/positron-avg-table.metadata.json",
+      "provenance": "./data/positron-avg-table.provenance.json"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "task": "Compute the fraction of the total one-sided rFFT power that is concentrated at the 9-day, 13.5-day and 27-day periods for two AMS rigidity bins over the 2016 interval, and report how the 13.5-day periodicity changes between them. Read the official AMS daily proton flux table. For the 2016 interval from January 10, 2016 to January 21, 2017, extract the daily time series of the rigidity bin 5.90-6.47 GV and of the rigidity bin 16.60-22.80 GV, detrend each series, take the one-sided FFT of the power, normalize the power at a target period by the total power of the series, and write the six fractions plus a short comparison paragraph to periodicity_report.json in your solution directory. The 27-day recurrence is the synodic solar rotation; the 9-day and 13.5-day recurrences are its harmonics, all related to the passage of corotating interaction regions that modulate the cosmic-ray flux in the heliosphere.\n\nUse the JSON fields frac_9_day_low, frac_13_5_day_low, frac_27_day_low for the lower rigidity bin and frac_9_day_high, frac_13_5_day_high, frac_27_day_high for the higher bin. Store the paragraph in comparison_text.",
+  "hep_data_contract": "v1",
+  "hep_task": {
+    "primary_task_type": "spectrum_fit",
+    "secondary_task_types": ["time_series_modulation"],
+    "observable": "Daily AMS proton flux in the 2016 observation window",
+    "independent_variable": "Rigidity bin edges and the 2016 date interval",
+    "required_inputs": ["table-s1-s2824.csv"],
+    "required_outputs": ["periodicity_report.json"],
+    "difficulty": "applied"
+  },
+  "data": [
+    {
+      "name": "table-s1-s2824",
+      "path": "./data/table-s1-s2824.csv",
+      "type": "measurement_data",
+      "description": "Official AMS daily proton flux table covering May 20, 2011 to October 29, 2019 (2824 days) with 30 non-overlapping rigidity bins from 1.00 to 100.00 GV. Columns: date YYYY-MM-DD, rigidity_min GV, rigidity_max GV, proton_flux m^-2sr^-1s^-1GV^-1, proton_flux_error_statistical m^-2sr^-1s^-1GV^-1, proton_flux_error_timedependent m^-2sr^-1s^-1GV^-1, proton_flux_error_systematic_total m^-2sr^-1s^-1GV^-1. Rows for each rigidity bin appear once per day in date order, so each bin is a daily time series. The measurement table is taken from the AMS data repository without modification.",
+      "metadata": "./data/table-s1-s2824.metadata.json",
+      "provenance": "./data/source_provenance.json"
+    }
+  ]
+}

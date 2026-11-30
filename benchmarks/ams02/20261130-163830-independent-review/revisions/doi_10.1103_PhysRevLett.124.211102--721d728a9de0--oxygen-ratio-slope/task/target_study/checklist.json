@@ -1,0 +1,94 @@
+{
+  "schema_version": "researchfactory.hep_checklist.v3",
+  "groups": [
+    {
+      "id": "fit-results",
+      "title": "Fitted high-rigidity slopes",
+      "weight": 0.6,
+      "items": [
+        {
+          "id": "slope-ne-o",
+          "criterion": "Select and run the two-branch power-law fit over the 41 bins with lower bin edge above 20 GV, then report the fitted high-rigidity exponent for the neon-to-oxygen ratio.",
+          "weight": 0.15,
+          "check": "numeric:delta_ne_o",
+          "capability": "data_analysis"
+        },
+        {
+          "id": "slope-mg-o",
+          "criterion": "Run the same two-branch power-law fit on the magnesium-to-oxygen ratio and report the fitted high-rigidity exponent.",
+          "weight": 0.15,
+          "check": "numeric:delta_mg_o",
+          "capability": "data_analysis"
+        },
+        {
+          "id": "slope-si-o",
+          "criterion": "Run the same two-branch power-law fit on the silicon-to-oxygen ratio and report the fitted high-rigidity exponent.",
+          "weight": 0.15,
+          "check": "numeric:delta_si_o",
+          "capability": "data_analysis"
+        },
+        {
+          "id": "mean-slope",
+          "criterion": "Combine the three fitted exponents with an inverse-variance weighted average using the fitted standard error of each slope.",
+          "weight": 0.15,
+          "check": "numeric:mean_delta",
+          "capability": "data_analysis"
+        }
+      ]
+    },
+    {
+      "id": "method-fidelity",
+      "title": "Fit procedure",
+      "weight": 0.2,
+      "items": [
+        {
+          "id": "fit-plan",
+          "criterion": "Before the first fit, state the inputs, the fitting steps, and how the fit quality will be checked.",
+          "weight": 0.1,
+          "check": "judge",
+          "capability": "model_invocation",
+          "evidence": "trace"
+        },
+        {
+          "id": "fixed-break",
+          "criterion": "Explain why the break rigidity is fixed at 86.5 GV and how the continuous normalization ties the two branches together.",
+          "weight": 0.06,
+          "check": "judge",
+          "output": "ratio_slope_fit_report.json",
+          "capability": "model_invocation"
+        },
+        {
+          "id": "independent-bins",
+          "criterion": "State the effect of assuming statistically independent bins when the published tables do not provide bin-to-bin correlations.",
+          "weight": 0.04,
+          "check": "judge",
+          "output": "ratio_slope_fit_report.json",
+          "capability": "physical_consistency"
+        }
+      ]
+    },
+    {
+      "id": "physics-conclusion",
+      "title": "Physical interpretation",
+      "weight": 0.2,
+      "items": [
+        {
+          "id": "zero-separation",
+          "criterion": "Give the separation from zero in units of the propagated standard error under the stated independence approximation and discuss how the common oxygen denominator limits inference.",
+          "weight": 0.12,
+          "check": "judge",
+          "output": "ratio_slope_fit_report.json",
+          "capability": "model_invocation"
+        },
+        {
+          "id": "correlation-check",
+          "criterion": "Compare the three fitted high-rigidity slopes and their conditional standard errors. Explain that a joint test of equal slopes requires cross-ratio covariance.",
+          "weight": 0.08,
+          "check": "judge",
+          "output": "ratio_slope_fit_report.json",
+          "capability": "model_invocation"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "schema_version": "researchfactory.hep_evaluator_reference.v1",
+  "values": {
+    "fit_delta_below_4gv": -0.1914,
+    "fit_constant_below_4gv": 0.1472,
+    "fit_chi2_below_4gv": 0.09,
+    "fit_dof_below_4gv": 4,
+    "fit_delta_above_4gv": -0.2939,
+    "fit_comparison_slope": -0.1025
+  },
+  "computed_from": [
+    "task/data/table-smxxii.csv (Table XXII, time-averaged 3He/4He ratio in rigidity bins)"
+  ],
+  "computation_notes": {
+    "fit_delta_below_4gv": "Six-bin log-ratio fit using the bin lower edges and weights ratio^2/(statistical^2 + total_systematic^2).",
+    "fit_constant_below_4gv": "Same fit as fit_delta_below_4gv, exponentiated intercept at R_0 = 4 GV.",
+    "fit_chi2_below_4gv": "Total log-space chi-squared: 0.09.",
+    "fit_dof_below_4gv": "Degrees of freedom: 6 data points minus 2 fit parameters = 4.",
+    "fit_delta_above_4gv": "Fifteen-bin log-ratio fit with the same weights and bin convention.",
+    "fit_comparison_slope": "Above-4-GV fit minus below-4-GV fit: -0.1025. The signed contrast is conditional on the stated fitting convention."
+  }
+}

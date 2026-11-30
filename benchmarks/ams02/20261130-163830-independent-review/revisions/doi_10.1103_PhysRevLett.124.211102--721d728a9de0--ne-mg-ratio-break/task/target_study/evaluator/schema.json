@@ -1,0 +1,78 @@
+{
+  "schema_version": "researchfactory.hep_evaluator.v1",
+  "required_outputs": [
+    {
+      "path": "fitted_ratio_break_report.json",
+      "format": "json",
+      "description": "Fitted broken power law parameters and chi-square for each ratio: the normalisation k, the transition rigidity R0 in GV, the low-rigidity exponent Delta, and the achieved chi-square, one entry per ratio.",
+      "required_keys": [
+        "k_ne_mg",
+        "r0_ne_mg",
+        "delta_ne_mg",
+        "chi2_ne_mg",
+        "k_si_mg",
+        "r0_si_mg",
+        "delta_si_mg",
+        "chi2_si_mg"
+      ]
+    }
+  ],
+  "numeric_checks": [
+    {
+      "name": "k_ne_mg",
+      "output": "fitted_ratio_break_report.json",
+      "json_pointer": "/k_ne_mg",
+      "reference": "ne_mg_k",
+      "abs_tolerance": 0.02
+    },
+    {
+      "name": "r0_ne_mg",
+      "output": "fitted_ratio_break_report.json",
+      "json_pointer": "/r0_ne_mg",
+      "reference": "ne_mg_r0",
+      "abs_tolerance": 0.5
+    },
+    {
+      "name": "delta_ne_mg",
+      "output": "fitted_ratio_break_report.json",
+      "json_pointer": "/delta_ne_mg",
+      "reference": "ne_mg_delta",
+      "abs_tolerance": 0.08
+    },
+    {
+      "name": "chi2_ne_mg",
+      "output": "fitted_ratio_break_report.json",
+      "json_pointer": "/chi2_ne_mg",
+      "reference": "ne_mg_chi2",
+      "abs_tolerance": 2.0
+    },
+    {
+      "name": "k_si_mg",
+      "output": "fitted_ratio_break_report.json",
+      "json_pointer": "/k_si_mg",
+      "reference": "si_mg_k",
+      "abs_tolerance": 0.02
+    },
+    {
+      "name": "r0_si_mg",
+      "output": "fitted_ratio_break_report.json",
+      "json_pointer": "/r0_si_mg",
+      "reference": "si_mg_r0",
+      "abs_tolerance": 15.0
+    },
+    {
+      "name": "delta_si_mg",
+      "output": "fitted_ratio_break_report.json",
+      "json_pointer": "/delta_si_mg",
+      "reference": "si_mg_delta",
+      "abs_tolerance": 0.08
+    },
+    {
+      "name": "chi2_si_mg",
+      "output": "fitted_ratio_break_report.json",
+      "json_pointer": "/chi2_si_mg",
+      "reference": "si_mg_chi2",
+      "abs_tolerance": 2.0
+    }
+  ]
+}

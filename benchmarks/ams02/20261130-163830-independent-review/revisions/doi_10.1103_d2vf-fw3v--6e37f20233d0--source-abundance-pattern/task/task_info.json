@@ -1,0 +1,22 @@
+{
+  "task": "From the same two-component fit Phi_X = a Phi_Si + b Phi_F (chi-squared weight 1/(stat^2+sys^2), shared bins, above 10 GV for P, Cl, K and above 2.15 GV for Ar, Ca), read the five fitted primary coefficients and report them as the source abundance ratios P/Si, Cl/Si, Ar/Si, K/Si, Ca/Si. Compare the odd-Z elements (P, Cl, K) with the even-Z elements (Ar, Ca), and classify all 20 AMS nuclei from He to Ca and Fe into the four classes: Primary I (He-C-O-Fe), Primary II (Ne-Mg-Si-S), Secondary I (Li-Be-B), Secondary II (F-P-K), with the remaining elements (N, Na, Al, Cl, Ar, Ca) composite of a primary and secondary contribution.\n\nUse source_ratios.json with the numeric fields P_Si, Cl_Si, Ar_Si, K_Si, and Ca_Si. Put the comparison and class assignments in interpretation.md.",
+  "hep_data_contract": "v1",
+  "hep_task": {
+    "primary_task_type": "ratio_analysis",
+    "secondary_task_types": ["spectrum_fit"],
+    "observable": "source abundance ratios and primary fractions as function of rigidity",
+    "independent_variable": "rigidity GV",
+    "required_inputs": ["p_flux.csv", "cl_flux.csv", "ar_flux.csv", "k_flux.csv", "ca_flux.csv", "si_flux.csv", "f_flux.csv"],
+    "required_outputs": ["source_ratios.json", "interpretation.md"],
+    "difficulty": "integrated"
+  },
+  "data": [
+    {"name": "p_flux.csv", "path": "./data/p_flux.csv", "type": "measurement_data", "metadata": "./data/p_flux.metadata.json", "provenance": "./data/p_flux.provenance.json", "description": "13.5-year AMS differential phosphorus flux in 47 rigidity bins from 2.15 to 1200 GV."},
+    {"name": "cl_flux.csv", "path": "./data/cl_flux.csv", "type": "measurement_data", "metadata": "./data/cl_flux.metadata.json", "provenance": "./data/cl_flux.provenance.json", "description": "13.5-year AMS differential chlorine flux in 47 rigidity bins from 2.15 to 1200 GV."},
+    {"name": "ar_flux.csv", "path": "./data/ar_flux.csv", "type": "measurement_data", "metadata": "./data/ar_flux.metadata.json", "provenance": "./data/ar_flux.provenance.json", "description": "13.5-year AMS differential argon flux in 48 rigidity bins from 2.15 to 3000 GV."},
+    {"name": "k_flux.csv", "path": "./data/k_flux.csv", "type": "measurement_data", "metadata": "./data/k_flux.metadata.json", "provenance": "./data/k_flux.provenance.json", "description": "13.5-year AMS differential potassium flux in 47 rigidity bins from 2.15 to 1200 GV."},
+    {"name": "ca_flux.csv", "path": "./data/ca_flux.csv", "type": "measurement_data", "metadata": "./data/ca_flux.metadata.json", "provenance": "./data/ca_flux.provenance.json", "description": "13.5-year AMS differential calcium flux in 48 rigidity bins from 2.15 to 3000 GV."},
+    {"name": "si_flux.csv", "path": "./data/si_flux.csv", "type": "measurement_data", "metadata": "./data/si_flux.metadata.json", "provenance": "./data/si_flux.provenance.json", "description": "13.5-year AMS differential silicon flux in 48 rigidity bins from 2.15 to 3000 GV, reference primary fleet."},
+    {"name": "f_flux.csv", "path": "./data/f_flux.csv", "type": "measurement_data", "metadata": "./data/f_flux.metadata.json", "provenance": "./data/f_flux.provenance.json", "description": "13.5-year AMS differential fluorine flux in 48 rigidity bins from 2.15 to 3000 GV, reference secondary fleet."}
+  ]
+}

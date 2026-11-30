@@ -1,0 +1,111 @@
+{
+  "schema_version": "researchfactory.hep_checklist.v3",
+  "groups": [
+    {
+      "id": "fit_results",
+      "title": "Fitted broken power law parameters",
+      "weight": 0.60,
+      "items": [
+        {
+          "id": "k_ne_mg",
+          "criterion": "Report the fitted normalisation k for the neon-to-magnesium flux ratio within tolerance.",
+          "weight": 0.075,
+          "check": "numeric:k_ne_mg",
+          "capability": "data_analysis"
+        },
+        {
+          "id": "r0_ne_mg",
+          "criterion": "Report the fitted transition rigidity R0 in GV for the neon-to-magnesium flux ratio within tolerance.",
+          "weight": 0.075,
+          "check": "numeric:r0_ne_mg",
+          "capability": "data_analysis"
+        },
+        {
+          "id": "delta_ne_mg",
+          "criterion": "Report the fitted low-rigidity exponent Delta for the neon-to-magnesium flux ratio within tolerance.",
+          "weight": 0.075,
+          "check": "numeric:delta_ne_mg",
+          "capability": "data_analysis"
+        },
+        {
+          "id": "chi2_ne_mg",
+          "criterion": "Report the achieved chi-square of the neon-to-magnesium ratio fit within tolerance.",
+          "weight": 0.075,
+          "check": "numeric:chi2_ne_mg",
+          "capability": "data_analysis"
+        },
+        {
+          "id": "k_si_mg",
+          "criterion": "Report the fitted normalisation k for the silicon-to-magnesium flux ratio within tolerance.",
+          "weight": 0.075,
+          "check": "numeric:k_si_mg",
+          "capability": "data_analysis"
+        },
+        {
+          "id": "r0_si_mg",
+          "criterion": "Report the fitted transition rigidity R0 in GV for the silicon-to-magnesium flux ratio within tolerance.",
+          "weight": 0.075,
+          "check": "numeric:r0_si_mg",
+          "capability": "data_analysis"
+        },
+        {
+          "id": "delta_si_mg",
+          "criterion": "Report the fitted low-rigidity exponent Delta for the silicon-to-magnesium flux ratio within tolerance.",
+          "weight": 0.075,
+          "check": "numeric:delta_si_mg",
+          "capability": "data_analysis"
+        },
+        {
+          "id": "chi2_si_mg",
+          "criterion": "Report the achieved chi-square of the silicon-to-magnesium ratio fit within tolerance.",
+          "weight": 0.075,
+          "check": "numeric:chi2_si_mg",
+          "capability": "data_analysis"
+        }
+      ]
+    },
+    {
+      "id": "output_completeness",
+      "title": "Solution file completeness",
+      "weight": 0.15,
+      "items": [
+        {
+          "id": "solution_file",
+          "criterion": "Submit a readable JSON report carrying k, R0, Delta, and the chi-square for both the neon and silicon fits.",
+          "weight": 0.15,
+          "check": "required_output:fitted_ratio_break_report.json"
+        }
+      ]
+    },
+    {
+      "id": "fit_method",
+      "title": "Fit procedure plan",
+      "weight": 0.10,
+      "items": [
+        {
+          "id": "initial_plan",
+          "criterion": "Before running any fit, identify the input tables, state the broken power law and chi-square function, and describe how the fit quality is checked.",
+          "weight": 0.10,
+          "check": "judge",
+          "capability": "task_planning",
+          "evidence": "trace"
+        }
+      ]
+    },
+    {
+      "id": "physical_consistency",
+      "title": "Physical consistency of the result",
+      "weight": 0.15,
+      "items": [
+        {
+          "id": "limitations",
+          "criterion": "Explain how treating the bins as statistically independent affects the fitted normalisation and transition rigidity, and state any limitation this introduces for comparing neon, magnesium, and silicon above the break.",
+          "weight": 0.15,
+          "check": "judge",
+          "capability": "physical_consistency",
+          "output": "fitted_ratio_break_report.json"
+        }
+      ]
+    }
+  ]
+}

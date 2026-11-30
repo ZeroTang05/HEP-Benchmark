@@ -1,0 +1,32 @@
+{
+  "schema_version": "researchfactory.hep_evaluator.v1",
+  "required_outputs": [
+    {
+      "path": "universality.json",
+      "format": "json",
+      "description": "The two charge-sign ratios ratio_neg and ratio_pos for the lowest rigidity bin, reported as finite numbers.",
+      "required_keys": ["ratio_neg", "ratio_pos"]
+    },
+    {
+      "path": "universality.md",
+      "format": "text",
+      "description": "Text report with the stated hypothesis, the reported ratios and rigidity bin, the expected sign of each ratio, and the measurability criterion that would falsify the universal spectral-shape relation."
+    }
+  ],
+  "numeric_checks": [
+    {
+      "name": "ratio_neg_1_16",
+      "output": "universality.json",
+      "json_pointer": "/ratio_neg",
+      "reference": "ratio_neg_1_16",
+      "abs_tolerance": 0.08
+    },
+    {
+      "name": "ratio_pos_1_16",
+      "output": "universality.json",
+      "json_pointer": "/ratio_pos",
+      "reference": "ratio_pos_1_16",
+      "abs_tolerance": 0.08
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "task": "In the 11-year AMS daily electron flux data spanning 1.00-41.9 GV, what is the rigidity dependence of the relative time variation of the flux? Characterize how the intrinsic scatter of the daily values changes with rigidity. Compute the daily coefficient of variation CV = standard deviation divided by mean for the electron flux in each of the 10 rigidity bins over the full 3300-day coverage (2011-5-20 to 2021-11-02), and use those values to state the trend across the rigidity range. Deliver a per-rigidity table with the mean, standard deviation and CV of the daily electron flux in each of the 10 bins, plus a statement about the rigidity trend. The AMS paper reports: 'the electron fluxes exhibit variations on multiple timescales' and 'the relative magnitude of these variations decreases with increasing rigidity' — use the data to assess this quantitatively for all 10 bins.\n\nWrite flux_variation_table.json as a JSON object with per_bin_stats (10 entries sorted in ascending rigidity) and trend_statement (text). Each entry has bin, mean, std, and cv, where cv is the dimensionless standard deviation divided by the mean.",
+  "data": [
+    {
+      "name": "electron_flux_daily.csv",
+      "path": "./data/electron_flux_daily.csv",
+      "type": "measurement_data",
+      "description": "Official AMS-02 daily electron flux table. 3300 calendar days (2011-5-20 to 2021-11-02), each with 10 rigidity bins covering 1.00-41.9 GV. Columns: date YYY-MM-DD, rigidity_min GV, rigidity_max GV, electron_flux m^-2sr^-1s^-1GV^-1, electron_flux_error_statistical, electron_flux_error_timedependent, electron_flux_error_systematic_total. Includes ~10% of days removed for detector studies and upgrades. Scale of the electron flux decreases with rigidity from ~23 m^-2sr^-1s^-1GV^-1 at 1 GV to ~0.006 m^-2sr^-1s^-1GV^-1 above 22 GV.",
+      "metadata": "./data/electron_flux_daily.metadata.json",
+      "provenance": "./data/source_provenance.json"
+    }
+  ],
+  "hep_data_contract": "v1",
+  "hep_task": {
+    "primary_task_type": "time_series_modulation",
+    "secondary_task_types": [],
+    "observable": "electron_flux",
+    "independent_variable": "rigidity",
+    "required_inputs": ["electron_flux_table"],
+    "required_outputs": ["flux_variation_table.json"],
+    "difficulty": "applied"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "schema_version": "researchfactory.hep_data_metadata.v1",
+  "observable": "combined_electron_positron_flux",
+  "independent_variable": {
+    "name": "energy",
+    "unit": "GeV",
+    "binning": "bin_edges",
+    "columns": {"low": "energy_min_GeV", "high": "energy_max_GeV"},
+    "description": "Energy at the top of the AMS detection acceptance, as given in Table I of Aguilar et al. 2014."
+  },
+  "value": {
+    "name": "flux",
+    "unit": "GeV^-1 m^-2 sr^-1 s^-1",
+    "column": "flux_1over_GeV_m2_sr_s",
+    "quantity_type": "differential"
+  },
+  "uncertainties": [
+    {"name": "statistical", "column": "stat_error", "unit": "GeV^-1 m^-2 sr^-1 s^-1"},
+    {"name": "systematic_total", "column": "syst_error", "unit": "GeV^-1 m^-2 sr^-1 s^-1"}
+  ],
+  "correlations": {
+    "available": false,
+    "assumption": "The released table does not provide a bin-to-bin covariance. The paper states an overall bin-to-bin correlation of 1.4% stemming from the acceptance correction; a diagonal covariance matrix with entries (sqrt(stat^2 + syst^2))^2 is used as the working approximation."
+  },
+  "binning_normalization": {
+    "representative_energy": "E_center_GeV",
+    "representative_energy_description": "The energy representative in each bin for a flux proportional to E^-3, as defined in the paper."
+  },
+  "missing_value_policy": "blank_is_missing",
+  "positive_value_required_for_log_fit": true
+}

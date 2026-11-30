@@ -1,0 +1,96 @@
+{
+  "task": "Audit the AMS-02 published error budget and the high-rigidity slope of the Ne/O, Mg/O, and Si/O flux ratios. The Alpha Magnetic Spectrometer published the neon, magnesium, and silicon differential fluxes (Tables SI-SIII) and the Ne/Mg, Si/Mg, Ne/O, Mg/O, and Si/O flux ratios (Tables SIV-SVIII), all in 66 rigidity bins from 2.15 GV to 3.0 TV. Every table carries the bin-specific statistical, acceptance, unfolding, and rigidity-scale uncertainties plus a total systematic error; the paper states that the figure points use the total error, defined as the sum in quadrature of the statistical and systematic errors, and that the ratios were computed from the flux tables.\n\nDeliverable: a JSON file named `audit_results.json` containing five fields and a pre-fit prediction:\n- `sys_quad_max` (dimensionless): the maximum relative deviation |sqrt(acc^2 + unf^2 + scale^2) - systematic_total| / systematic_total over all eight auxiliary tables.\n- `flux_ratio_max_diff` (dimensionless): the maximum deviation between the published Ne/Mg ratio (Table SIV) and the ratio recomputed from Table SI neon flux divided by Table SII magnesium flux within the same rigidity bin.\n- `delta_mean_total` (dimensionless): the inverse-variance weighted average of the high-rigidity slope delta from Eq. (4) fits to the Ne/O, Mg/O, and Si/O ratios over the 41 bins whose lower rigidity is above 20 GV, with sigma_i set to the total error, defined as the sum in quadrature of the statistical and systematic error columns (the convention the paper states for its figure points).\n- `delta_mean_stat_only` (dimensionless): the same weighted average with sigma_i set to the statistical error column only.\n- `delta_mean_change` (dimensionless): the signed difference delta_mean_stat_only -- delta_mean_total, and its sign.\n- `prediction` (string): before the fits, state which of the two sigma choices (total error or statistical error only) would push the inverse-variance weighted average of the three delta values more negative, and the observable that would confirm the direction.\n\nScope: use only the eight published auxiliary tables in task/data. Verify the quadrature closure and the flux-ratio table construction before the fits. Use the two-branch power law (Eq. (4) of the paper) with the break fixed at 86.5 GV. Report the inverse-variance weighted average using the diagonal of the fit covariance matrix for the delta parameter as the weights for the mean over the three O-flux ratios. Audit the published error budget: for each of the eight tables compute the maximum relative deviation above. Discuss how reported rounding could account for it. Recompute the Ne/Mg ratio from Table SI neon flux divided by Table SII magnesium flux within the same rigidity bin and verify it matches the published Table SIV within 1e-3. Then refit the two-branch power law over the 41 bins with lower rigidity above 20 GV with sigma_i set to the statistical error column only, and compare the inverse-variance weighted average with the total-error fit.",
+  "data": [
+    {
+      "name": "001-table-si.csv",
+      "path": "./data/001-table-si.csv",
+      "type": "measurement_data",
+      "description": "Neon differential flux and its statistical, acceptance, unfolding, rigidity-scale and total systematic uncertainties in 66 rigidity bins from 2.15 GV to 3.0 TV.",
+      "metadata": "./data/001-table-si.csv.metadata.json",
+      "provenance": "./data/001-table-si.csv.source_provenance.json"
+    },
+    {
+      "name": "002-table-sii.csv",
+      "path": "./data/002-table-sii.csv",
+      "type": "measurement_data",
+      "description": "Magnesium differential flux and its statistical, acceptance, unfolding, rigidity-scale and total systematic uncertainties in 66 rigidity bins.",
+      "metadata": "./data/002-table-sii.csv.metadata.json",
+      "provenance": "./data/002-table-sii.csv.source_provenance.json"
+    },
+    {
+      "name": "003-table-siii.csv",
+      "path": "./data/003-table-siii.csv",
+      "type": "measurement_data",
+      "description": "Silicon differential flux and its statistical, acceptance, unfolding, rigidity-scale and total systematic uncertainties in 66 rigidity bins.",
+      "metadata": "./data/003-table-siii.csv.metadata.json",
+      "provenance": "./data/003-table-siii.csv.source_provenance.json"
+    },
+    {
+      "name": "004-table-siv.csv",
+      "path": "./data/004-table-siv.csv",
+      "type": "measurement_data",
+      "description": "Neon to magnesium flux ratio and its statistical, acceptance, unfolding, rigidity-scale and total systematic uncertainties in 66 rigidity bins.",
+      "metadata": "./data/004-table-siv.csv.metadata.json",
+      "provenance": "./data/004-table-siv.csv.source_provenance.json"
+    },
+    {
+      "name": "005-table-sv.csv",
+      "path": "./data/005-table-sv.csv",
+      "type": "measurement_data",
+      "description": "Silicon to magnesium flux ratio and its statistical, acceptance, unfolding, rigidity-scale and total systematic uncertainties in 66 rigidity bins.",
+      "metadata": "./data/005-table-sv.csv.metadata.json",
+      "provenance": "./data/005-table-sv.csv.source_provenance.json"
+    },
+    {
+      "name": "006-table-svi.csv",
+      "path": "./data/006-table-svi.csv",
+      "type": "measurement_data",
+      "description": "Neon to oxygen flux ratio and its statistical, acceptance, unfolding, rigidity-scale and total systematic uncertainties in 66 rigidity bins.",
+      "metadata": "./data/006-table-svi.csv.metadata.json",
+      "provenance": "./data/006-table-svi.csv.source_provenance.json"
+    },
+    {
+      "name": "007-table-svii.csv",
+      "path": "./data/007-table-svii.csv",
+      "type": "measurement_data",
+      "description": "Magnesium to oxygen flux ratio and its statistical, acceptance, unfolding, rigidity-scale and total systematic uncertainties in 66 rigidity bins.",
+      "metadata": "./data/007-table-svii.csv.metadata.json",
+      "provenance": "./data/007-table-svii.csv.source_provenance.json"
+    },
+    {
+      "name": "008-table-sviii.csv",
+      "path": "./data/008-table-sviii.csv",
+      "type": "measurement_data",
+      "description": "Silicon to oxygen flux ratio and its statistical, acceptance, unfolding, rigidity-scale and total systematic uncertainties in 66 rigidity bins.",
+      "metadata": "./data/008-table-sviii.csv.metadata.json",
+      "provenance": "./data/008-table-sviii.csv.source_provenance.json"
+    }
+  ],
+  "hep_data_contract": "v1",
+  "hep_task": {
+    "primary_task_type": "analysis_design",
+    "secondary_task_types": [
+      "reproducibility_audit"
+    ],
+    "observable": "flux_ratio",
+    "independent_variable": {
+      "name": "rigidity",
+      "unit": "GV",
+      "binning": "bin_edges"
+    },
+    "required_inputs": [
+      "./data/001-table-si.csv",
+      "./data/002-table-sii.csv",
+      "./data/003-table-siii.csv",
+      "./data/004-table-siv.csv",
+      "./data/005-table-sv.csv",
+      "./data/006-table-svi.csv",
+      "./data/007-table-svii.csv",
+      "./data/008-table-sviii.csv"
+    ],
+    "required_outputs": [
+      "./audit_results.json"
+    ],
+    "difficulty": "integrated"
+  }
+}

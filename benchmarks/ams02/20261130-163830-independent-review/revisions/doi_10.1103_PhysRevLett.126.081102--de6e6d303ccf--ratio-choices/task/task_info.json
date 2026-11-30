@@ -1,0 +1,18 @@
+{
+  "task": "Design an investigation that uses the published AMS fluorine tables to determine which ratio isolates the difference between the heavy and the light secondary cosmic-ray propagation classes. The AMS experiment reports, in 48 rigidity bins from 2.15 GV to 2.9 TV, the fluorine flux (Table SI), the fluorine-to-boron ratio (Table SII) and the fluorine-to-silicon ratio (Table SIII), each with statistical and systematic errors. Prior AMS measurements show that the light secondary-to-primary ratios (B/O, B/C, Li/C, Be/C) harden above about 200 GV, and that the heavy primaries Ne, Mg and Si form a rigidity class separate from the light primaries He, C and O. Fluorine (Z=9) is the only pure secondary between oxygen (Z=8) and silicon (Z=14). The horizontal axis of every released table is rigidity in GV; kinetic energy per nucleon is a different coordinate. Write report.md with an analysis plan naming which ratio to compute from the provided tables, which transition formula to use, which fit ranges to adopt, and what measurement would refute equal propagation of the heavy and light secondary classes. Base the plan on the supplied tables, their metadata, the stated background, and the prior work in related_work. Do not quote any result of the target paper.",
+  "data": [],
+  "hep_data_contract": "v1",
+  "hep_task": {
+    "primary_task_type": "analysis_design",
+    "secondary_task_types": ["hypothesis_generation"],
+    "observable": "fluorine_secondary_to_primary_flux_ratio",
+    "independent_variable": "rigidity (GV)",
+    "required_inputs": [
+      "fluorine flux Table SI",
+      "fluorine_to_boron_ratio Table SII",
+      "fluorine_to_silicon_ratio Table SIII"
+    ],
+    "required_outputs": ["report.md"],
+    "difficulty": "integrated"
+  }
+}

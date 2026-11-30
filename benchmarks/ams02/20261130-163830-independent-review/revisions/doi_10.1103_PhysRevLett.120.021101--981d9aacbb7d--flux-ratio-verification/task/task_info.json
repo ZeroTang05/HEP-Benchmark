@@ -1,0 +1,31 @@
+{
+  "task": "Evaluate the lithium to beryllium flux ratio at high rigidity from the AMS collaboration flux tables and check whether it is consistent with the nearly constant value of 2.0 that the paper attributes to the identical high-rigidity dependence of the three secondary fluxes.\n\nThe AMS collaboration on the International Space Station measured the lithium and beryllium fluxes in 67 rigidity bins from 1.9 GV to 3.3 TV with identical bin edges for both nuclei. The two published tables report each differential flux in units of m^-2 sr^-1 s^-1 GV^-1 together with the statistical error, the acceptance error, the unfolding error, the rigidity scale error, and the total 1 sigma systematic error for each bin.\n\nPublic inputs\n- task/data/002-table-smi-li.csv: the lithium flux table with the declared uncertainty columns.\n- task/data/003-table-smii-be.csv: the beryllium flux table with the same 67 rigidities and bin edges.\n- file names, column names and units follow the publication exactly; read with pandas, using the header rows and stripping surrounding whitespace from the column names.\n\nRequired analysis\n- Restrict both tables to the bins with rigidity_min >= 30 GV, keeping the bins in the same rigidity order (36 bins per table).\n- Compute the ratio Phi_Li / Phi_Be at each selected bin.\n- Compute the 1 sigma error on the ratio bin by bin from the ratio times the total relative error, with the statistical and systematic errors of both fluxes combined in quadrature in the denominator of the relative error. The flux tables supplied by the collaboration do not include the cross-bin covariance of the systematic components, so combine the bins as statistically independent and state that the resulting uncertainty is conditional on this approximation and may change when correlations are included.\n- Fit a constant c by minimizing chi^2 = sum_i (y_i - c)^2 / sigma_i^2 over the 36 selected bins.\n- Report the fitted constant c, its 1 sigma uncertainty sqrt(1 / sum_i 1/sigma_i^2), the number of bins used, and chi2/dof with the number of bins and degrees of freedom. Take the physical consistency check as comparing the fitted constant with 2.0 within the 1 sigma uncertainty.\n\nOutput\n- A JSON report containing the fitted lithium to beryllium flux ratio 'constant' (dimensionless), its 1 sigma uncertainty 'constant_error', the number of bins used, the fit quality 'chi2_dof', and 'physical_consistency_check' stating whether the ratio is compatible with 2.0.",
+  "data": [
+    {
+      "name": "lithium_flux",
+      "path": "./data/002-table-smi-li.csv",
+      "type": "measurement_data",
+      "description": "Official AMS collaboration lithium flux table in rigidity bins from 1.9 GV to 3.3 TV. Columns: rigidity_min GV, rigidity_max GV, lithium_flux m^-2sr^-1s^-1GV^-1, lithium_flux_error_statistical m^-2sr^-1s^-1GV^-1, lithium_flux_error_acceptance m^-2sr^-1s^-1GV^-1, lithium_flux_error_unfolding m^-2sr^-1s^-1GV^-1, lithium_flux_error_rigidity_scale m^-2sr^-1s^-1GV^-1, lithium_flux_error_systematic_total m^-2sr^-1s^-1GV^-1. 67 data rows. 1 sigma systematic errors are also used for the fit.",
+      "metadata": "./data/002-table-smi-li.metadata.json",
+      "provenance": "./data/002-table-smi-li.provenance.json"
+    },
+    {
+      "name": "beryllium_flux",
+      "path": "./data/003-table-smii-be.csv",
+      "type": "measurement_data",
+      "description": "Official AMS collaboration beryllium flux table in the same 67 rigidity bins with the same bin edges as the lithium table. Columns: rigidity_min GV, rigidity_max GV, beryllium_flux m^-2sr^-1s^-1GV^-1, beryllium_flux_error_statistical m^-2sr^-1s^-1GV^-1, beryllium_flux_error_acceptance m^-2sr^-1s^-1GV^-1, beryllium_flux_error_unfolding m^-2sr^-1s^-1GV^-1, beryllium_flux_error_rigidity_scale m^-2sr^-1s^-1GV^-1, beryllium_flux_error_systematic_total m^-2sr^-1s^-1GV^-1. 67 data rows.",
+      "metadata": "./data/003-table-smii-be.metadata.json",
+      "provenance": "./data/003-table-smii-be.provenance.json"
+    }
+  ],
+  "hep_data_contract": "v1",
+  "hep_task": {
+    "primary_task_type": "ratio_analysis",
+    "secondary_task_types": ["spectrum_fit", "systematics_propagation"],
+    "observable": "lithium_to_beryllium_flux_ratio",
+    "independent_variable": "rigidity GV",
+    "required_inputs": ["002-table-smi-li.csv", "003-table-smii-be.csv", "the companion metadata and provenance sidecars"],
+    "required_outputs": ["fitted constant c", "fitted constant 1 sigma error", "number of bins", "chi2/dof", "physical consistency statement"],
+    "difficulty": "applied"
+  }
+}

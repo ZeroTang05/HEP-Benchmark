@@ -1,0 +1,30 @@
+{
+  "task": "Background: The Alpha Magnetic Spectrometer (AMS) aboard the International Space Station has measured the cosmic-ray proton flux in 45 rigidity bins from 1.00 GV to 60.3 GV over 79 Bartels rotations from May 2011 to May 2017. The stored publication record of this measurement is the released table where each rigidity bin holds a 79-point time series of the proton flux, each point carrying a statistical uncertainty and a total systematic uncertainty.\n\nQuestion: From the released proton flux table, compute the amplitude of the fine time structures in each rigidity bin as a function of rigidity and determine the rigidity beyond which the observed relative amplitude stays below the prescribed threshold.\n\nScope: Use only the columns of ./data/tables-sm-all.csv named bartels_rotation_number, rigidity_min GV, rigidity_max GV, proton_flux m^-2sr^-1s^-1GV^-1, proton_flux_error_statistical m^-2sr^-1s^-1GV^-1, and proton_flux_error_systematic_total m^-2sr^-1s^-1GV^-1. Read the table with pandas or Python's csv module, strip surrounding whitespace from the headers, and use the proton flux and statistical error columns directly. Define the amplitude as the RMS deviation of the 79 flux points from their mean, using a divisor of 79. Divide by the mean statistical error to form a descriptive amplitude-to-error ratio; use 2.0 as the task threshold. The vanishing rigidity is the upper edge of the highest-rigidity bin where that ratio exceeds 2.0, provided all subsequent bins lie at or below the threshold.\n\nDeliverable: Write a file named structure_report.json containing (1) the field `amplitudes`, a per-bin table with one entry per rigidity bin containing `rigidity_min_gv`, `rigidity_max_gv`, `amplitude` (in m^-2 sr^-1 s^-1 GV^-1), `mean_statistical_error` (in m^-2 sr^-1 s^-1 GV^-1), and `amplitude_to_error`, and (2) `vanishing_rigidity_gv`: the upper edge defined by the threshold rule above, given in GV.",
+  "data": [
+    {
+      "name": "tables-sm-all.csv",
+      "path": "./data/tables-sm-all.csv",
+      "type": "measurement_data",
+      "description": "Official AMS measurement table: 3555 rows equal to 45 rigidity bins times 79 Bartels rotations, with the proton flux, the statistical error, the time-dependent error and the total systematic error for each bin and rotation. Proton columns are complete; use proton flux and statistical/proton systematic error columns.",
+      "metadata": "./data/tables-sm-all.metadata.json",
+      "provenance": "./data/source_provenance.json"
+    }
+  ],
+  "hep_data_contract": "v1",
+  "hep_task": {
+    "primary_task_type": "analysis_design",
+    "secondary_task_types": [
+      "time_series_modulation",
+      "cross_experiment_comparison"
+    ],
+    "observable": "proton_flux",
+    "independent_variable": "rigidity",
+    "required_inputs": [
+      "tables-sm-all.csv"
+    ],
+    "required_outputs": [
+      "structure_report.json"
+    ],
+    "difficulty": "applied"
+  }
+}

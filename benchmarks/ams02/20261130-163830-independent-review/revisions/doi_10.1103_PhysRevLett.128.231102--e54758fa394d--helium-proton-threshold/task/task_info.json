@@ -1,0 +1,23 @@
+{
+  "task": "The AMS-02 experiment measured the daily cosmic-ray helium flux and the daily helium-to-proton flux ratio in 26 rigidity bins from 1.71 GV to 100 GV, for 2824 consecutive days from 2011-05-20 to 2019-10-29. Both fluxes are modulated by solar activity over the course of solar cycle 24, with a solar maximum in 2014 and lower activity toward the end of the record. The published science summary states that the helium-to-proton ratio varies from year to year at low rigidity but that its long-term variation weakens at higher rigidity, and the ratio's own release statement calls the remaining pattern 'time independent'. Use the official daily table of the helium-to-proton ratio, supplied in data/, to quantify the long-term variation of the ratio per rigidity bin over the full measurement interval. For each bin compute the arithmetic mean in each calendar year from its available days, then define the relative spread as (largest yearly mean minus smallest yearly mean) divided by the mean of the yearly means. Use a spread below 0.30% as the operational threshold. Identify the first crossing of this descriptive threshold, and report it together with the supporting table and a figure.\n\nDeliverables the Solver must produce in the solution directory:\namplitude_table.csv: one row per rigidity bin, columns including the rigidity bin edges (GV), the bin labelling, and the multi-year long-term variation amplitude for the bin, using only released measurements.\nreport.json: one JSON object containing the field threshold_rigidity_GV (a number in GV), the operative definition of 'time independent' used, and the tabulated amplitude values used to reach the threshold.\nplot.png: a figure of the long-term variation amplitude versus rigidity marking the first threshold crossing, with axis labels and units.\nreport.md: a plain-text report describing the method, the supporting table, the threshold with units (GV), and whether later bins stay below the threshold.\n\nConstraints: quantify the long-term variation per bin from the daily helium-to-proton ratio in the table itself; use the released bin edges and discuss the released statistical and systematic uncertainties when interpreting the descriptive threshold. Use every available day from 2011 to 2019. Report the lower edge of the first bin, in increasing rigidity, with relative spread below 0.30%.",
+  "data": [
+    {
+      "name": "helium_daily_flux.csv",
+      "path": "./data/helium_daily_flux.csv",
+      "type": "measurement_data",
+      "description": "Official AMS-02 supplemental daily table 'table-s1-s2824.csv' (12 February 2022), containing 2824 consecutive days from 2011-05-20 to 2019-10-29 by 26 non-overlapping rigidity bins from 1.71 GV to 100 GV. Every row carries the helium flux, the helium-to-proton flux ratio (dimensionless), and the three error categories: daily statistical, time-dependent, and total systematic in quadrature. The table is the sole dataset for this task; no progeny or alternative versions are needed.",
+      "metadata": "./data/helium_daily_flux.metadata.json",
+      "provenance": "./data/helium_daily_flux.provenance.json"
+    }
+  ],
+  "hep_data_contract": "v1",
+  "hep_task": {
+    "primary_task_type": "ratio_analysis",
+    "secondary_task_types": ["time_series_modulation"],
+    "observable": "helium_to_proton_flux_ratio",
+    "independent_variable": "rigidity",
+    "required_inputs": ["helium_daily_flux.csv"],
+    "required_outputs": ["amplitude_table.csv", "report.json", "plot.png", "report.md"],
+    "difficulty": "applied"
+  }
+}

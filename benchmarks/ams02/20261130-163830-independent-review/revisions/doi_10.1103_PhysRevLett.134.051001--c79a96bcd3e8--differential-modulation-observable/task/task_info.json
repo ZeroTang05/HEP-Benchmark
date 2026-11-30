@@ -1,0 +1,31 @@
+{
+  "task": "AMS-02 measured the helium flux, the lithium flux, and the lithium-to-helium ratio for 147 Bartels rotations from May 2011 to November 2022 in 40 rigidity bins from 1.92 to 60.3 GV. The helium flux and the Li/He ratio both vary strongly across rotations. Cosmic-ray transport in the heliosphere is rigidity-dependent, so nuclei at the same rigidity are expected to show similar time variations. Deviations appear when nuclei differ in rigidity spectrum or in their velocity versus rigidity.\n\nThe question: how to express, quantitatively, how the time variation of the Li/He ratio tracks the time variation of the helium flux without using the helium-only flux as the only baseline.\n\nData (see table sidecars for units and error conventions):\n- helium_flux.csv: differential helium flux per rigidity bin and Bartels rotation, with statistical, time-dependent and time-independent uncertainty columns.\n- lithium_ratio.csv: differential lithium flux and lithium-to-helium ratio per rigidity bin and Bartels rotation, with corresponding uncertainty columns.\n\nWork at the rigidity of the baseline: in each rigidity bin, define K as the slope of the relative deviation of the Li/He ratio against the relative deviation of the helium flux over the 147 Bartels rotations, and estimate it for the three lowest rigidity bins (1.92-2.15, 2.15-2.40, 2.40-2.67 GV). Match the two time series by Bartels rotation and rigidity bin. For the scored K, subtract each series' own arithmetic temporal mean and divide by that mean, then regress the ratio deviation on the helium deviation through the origin with equal weights. Explain how measurement errors and the shared helium flux affect interpretation.\n\nProduce (1) a report.md with the algebraic definition of K used, the estimated value with uncertainty for each bin, and the sign interpretation of K in relation to which nucleus is modulated less, and (2) a modulation_k.json with the three numerical K values so they can be checked.\n\nIn modulation_k.json use the keys k_192_215, k_215_240, and k_240_267, respectively, for the three K estimates. Report the corresponding uncertainties in report.md.",
+  "hep_data_contract": "v1",
+  "hep_task": {
+    "primary_task_type": "analysis_design",
+    "secondary_task_types": ["ratio_analysis", "time_series_modulation"],
+    "observable": "relative solar modulation magnitude K_X/He",
+    "independent_variable": "rigidity GV, bin_edges 1.92 to 60.3",
+    "required_inputs": ["helium_flux.csv", "lithium_ratio.csv"],
+    "required_outputs": ["report.md", "modulation_k.json"],
+    "difficulty": "applied"
+  },
+  "data": [
+    {
+      "name": "helium_flux.csv",
+      "path": "./data/helium_flux.csv",
+      "type": "measurement_data",
+      "metadata": "./data/helium_flux.metadata.json",
+      "provenance": "./data/helium_flux.provenance.json",
+      "description": "AMS-02 published differential helium flux for 147 Bartels rotations (May 2011 to November 2022) in 40 rigidity bins from 1.92 to 60.3 GV. Columns: bartels_rotation_number, rigidity_min_GV, rigidity_max_GV, helium_flux m^-2sr^-1s^-1GV^-1 and its statistical, time-dependent, and time-independent uncertainties. Used as the normalization baseline for the relative-helium-flux deviation."
+    },
+    {
+      "name": "lithium_ratio.csv",
+      "path": "./data/lithium_ratio.csv",
+      "type": "measurement_data",
+      "metadata": "./data/lithium_ratio.metadata.json",
+      "provenance": "./data/lithium_ratio.provenance.json",
+      "description": "AMS-02 published differential lithium flux and lithium-to-helium ratio for 147 Bartels rotations in the same 40 rigidity bins. Columns: bartels_rotation_number, rigidity_min_GV, rigidity_max_GV, lithium_flux m^-2sr^-1s^-1GV^-1, lithium_to_helium_ratio and the statistical, time-dependent, and time-independent uncertainties of each. Used as the B nucleus flux ratio in the relative-deviation fit."
+    }
+  ]
+}

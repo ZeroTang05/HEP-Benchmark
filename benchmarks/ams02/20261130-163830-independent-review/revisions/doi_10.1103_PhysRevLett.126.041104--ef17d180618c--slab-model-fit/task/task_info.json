@@ -1,0 +1,55 @@
+{
+  "task": "Apply the slab propagation model of the AMS study to the iron-to-oxygen ratio measured over the full 2.65 GV to 3.0 TV rigidity range. Fit the model Phi_Fe/Phi_O = k (R/192 GV)^Delta exp(-lambda_S (sigma_tilde_Fe - sigma_tilde_O)) to the official Table SII data on task/data/ by minimizing chi^2 = sum_i ((y_i - model(R_i))/sigma_i)^2 over 46 independent bins, with sigma_i the total error from statistical and systematic_total columns in quadrature. The propagation grammage varies as lambda_S = lambda (R/192)^(-0.38) for R <= 192 GV and lambda (R/192)^(-0.24) for R > 192 GV. The mass-averaged inelastic cross section is sigma_tilde_A = ((1-f)/m_p) sigma_{A+p} + (f/m_He) sigma_{A+He} evaluated from task/data/cross_sections.csv (Webber/Kish/Schrier 1990 parametrization, four rows Fe-p, Fe-He, O-p, O-He in mb) with helium mass fraction f = 0.28 and proton mass m_p = 1 amu, helium mass m_He = 4 amu; to make the exponent dimensionless convert sigma_tilde to cm^2 g^-1 with 1 mb = 10^-27 cm^2 and m_p = 1.6726e-24 g. Report the fitted normalization k, source spectral index Delta, grammage lambda (g cm^-2), chi^2 per degree of freedom, and whether Delta is consistent with zero (the conclusion that the Fe/O ratio at the source is rigidity-independent). Output names in slab_model_output.json: slab_fit_k, slab_fit_delta, slab_fit_lambda, slab_fit_chi2_ratio, delta_consistent_with_zero. Also describe in interpretation.md which primary-cosmic-ray class (helium-carbon-oxygen or neon-magnesium-silicon) follows from Delta near zero.",
+  "data": [
+    {
+      "name": "iron_flux.csv",
+      "path": "./data/iron_flux.csv",
+      "type": "measurement_data",
+      "description": "Official AMS Table SI: iron flux in 46 rigidity bins from 2.65 to 3000 GV. Columns include the flux and its statistical, acceptance, unfolding and rigidity-scale components; total errors are the quadrature of statistical and systematic total.",
+      "metadata": "./data/iron_flux.metadata.json",
+      "provenance": "./data/source_provenance.json"
+    },
+    {
+      "name": "iron_to_oxygen_ratio.csv",
+      "path": "./data/iron_to_oxygen_ratio.csv",
+      "type": "measurement_data",
+      "description": "Official AMS Table SII: iron-to-oxygen flux ratio in 46 rigidity bins from 2.65 to 3000 GV. Columns are the ratio and its statistical and systematic total errors; the total error (quadrature of both) is the input sigma_i for the chi^2 fit.",
+      "metadata": "./data/iron_to_oxygen_ratio.metadata.json",
+      "provenance": "./data/source_provenance.json"
+    },
+    {
+      "name": "iron_to_helium_ratio.csv",
+      "path": "./data/iron_to_helium_ratio.csv",
+      "type": "measurement_data",
+      "description": "Official AMS Table SIII: iron-to-helium flux ratio in 46 rigidity bins from 2.65 to 3000 GV. Not used in the slab fit but kept as the companion ratio series from the same measurement.",
+      "metadata": "./data/iron_to_helium_ratio.metadata.json",
+      "provenance": "./data/source_provenance.json"
+    },
+    {
+      "name": "iron_to_silicon_ratio.csv",
+      "path": "./data/iron_to_silicon_ratio.csv",
+      "type": "measurement_data",
+      "description": "Official AMS Table SIV: iron-to-silicon flux ratio in 46 rigidity bins from 2.65 to 3000 GV. Context for the two-class classification of primary cosmic-ray rigidity dependence.",
+      "metadata": "./data/iron_to_silicon_ratio.metadata.json",
+      "provenance": "./data/source_provenance.json"
+    },
+    {
+      "name": "cross_sections.csv",
+      "path": "./data/cross_sections.csv",
+      "type": "cross_section_data",
+      "description": "Webber/Kish/Schrier 1990 parametrization of the total inelastic cross sections for Fe-p, Fe-He, O-p and O-He collisions in mb, with a pair_id row-index column enumerating the four projectile-target combinations.",
+      "metadata": "./data/cross_sections.metadata.json",
+      "provenance": "./data/source_provenance.json"
+    }
+  ],
+  "hep_data_contract": "v1",
+  "hep_task": {
+    "primary_task_type": "spectrum_fit",
+    "secondary_task_types": ["systematics_propagation"],
+    "observable": "iron_to_oxygen_ratio",
+    "independent_variable": "rigidity GV",
+    "required_inputs": ["iron_flux.csv", "iron_to_oxygen_ratio.csv", "iron_to_helium_ratio.csv", "iron_to_silicon_ratio.csv", "cross_sections.csv", "source_provenance.json"],
+    "required_outputs": ["slab_model_output.json", "interpretation.md"],
+    "difficulty": "advanced"
+  }
+}

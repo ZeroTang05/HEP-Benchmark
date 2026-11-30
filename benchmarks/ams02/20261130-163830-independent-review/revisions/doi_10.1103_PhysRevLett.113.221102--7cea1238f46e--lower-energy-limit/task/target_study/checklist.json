@@ -1,0 +1,117 @@
+{
+  "schema_version": "researchfactory.hep_checklist.v3",
+  "groups": [
+    {
+      "id": "results",
+      "title": "Quantitative results",
+      "weight": 0.6,
+      "items": [
+        {
+          "id": "threshold",
+          "criterion": "Report the lower energy limit E_min determined by the two-section splitting test, matching the evaluator reference within the published tolerance.",
+          "weight": 0.1,
+          "check": "numeric:threshold",
+          "capability": "data_analysis"
+        },
+        {
+          "id": "slope",
+          "criterion": "Report the spectral index gamma of the combined flux over [E_min, 1 TeV] from the weighted log-log fit, with its uncertainty.",
+          "weight": 0.2,
+          "check": "numeric:slope",
+          "capability": "data_analysis"
+        },
+        {
+          "id": "normalization",
+          "criterion": "Report the power-law normalization C at 1 GeV, consistent with the fit, in units of GeV^-1 m^-2 sr^-1 s^-1.",
+          "weight": 0.05,
+          "check": "numeric:normalization",
+          "capability": "data_analysis"
+        },
+        {
+          "id": "chi2",
+          "criterion": "Report the chi2 per degree of freedom of the weighted power-law fit, consistent with the magnitude of the provided uncertainties.",
+          "weight": 0.05,
+          "check": "numeric:chi2",
+          "capability": "data_analysis"
+        },
+        {
+          "id": "low_energy_ratio",
+          "criterion": "Report the ratio of the measured flux to the high-energy power-law extrapolation at the bin centered on 5.24 GeV, reported as the ratio field.",
+          "weight": 0.1,
+          "check": "numeric:low_energy_ratio",
+          "capability": "data_analysis"
+        },
+        {
+          "id": "energy_scale",
+          "criterion": "In the report, state how the energy-scale uncertainty enters the slope and the confidence interval of the power-law fit.",
+          "weight": 0.05,
+          "check": "judge",
+          "output": "solution/report.md",
+          "capability": "physical_consistency"
+        },
+        {
+          "id": "solar_modulation",
+          "criterion": "In the report, explain whether the low-energy turn-on of the flux is consistent with solar modulation of the primary flux trend.",
+          "weight": 0.05,
+          "check": "judge",
+          "output": "solution/report.md",
+          "capability": "physical_consistency"
+        }
+      ]
+    },
+    {
+      "id": "method",
+      "title": "Analysis method",
+      "weight": 0.2,
+      "items": [
+        {
+          "id": "fit_plan",
+          "criterion": "Before the first fit, identify the inputs (the table, the uncertainties and their combination), the fitting steps (rebinning to the power-law interval), and a check of fit quality.",
+          "weight": 0.1,
+          "check": "judge",
+          "capability": "task_planning",
+          "evidence": "trace"
+        },
+        {
+          "id": "binning",
+          "criterion": "Justify the choice of the three boundary candidates used in the splitting test and the 90% confidence level adopted.",
+          "weight": 0.05,
+          "check": "judge",
+          "output": "solution/report.md",
+          "capability": "analysis_design"
+        },
+        {
+          "id": "uncertainty_propagation",
+          "criterion": "Show the propagation of the two reported uncertainties (statistical and systematic) into the logarithmic fit weights used in the slope.",
+          "weight": 0.05,
+          "check": "judge",
+          "output": "solution/report.md",
+          "capability": "physical_consistency"
+        }
+      ]
+    },
+    {
+      "id": "inference",
+      "title": "Physical interpretation",
+      "weight": 0.2,
+      "items": [
+        {
+          "id": "new_physics",
+          "criterion": "From the smooth spectrum and the single power-law compatibility above E_min, state whether the data are consistent with a common primary source of e+ and e- or with secondary-only production.",
+          "weight": 0.1,
+          "check": "judge",
+          "output": "solution/report.md",
+          "capability": "hypothesis_generation"
+        },
+        {
+          "id": "summary",
+          "criterion": "Summarize in the report what the result for the combined flux, as compared with the separate e+ and e- fluxes, establishes about the high-energy spectrum.",
+          "weight": 0.1,
+          "check": "judge",
+          "output": "solution/report.md",
+          "capability": "physical_consistency"
+        }
+      ]
+    }
+  ]
+}

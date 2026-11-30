@@ -1,0 +1,58 @@
+{
+  "task": "The ten-year Alpha Magnetic Spectrometer measurement reports the sulfur differential flux in 48 rigidity bins from 2.15 GV to 3.0 TV (Table SI of the Supplemental Material). The silicon, neon, and magnesium flux tables from the same observation period use the identical 48 rigidity bins and column conventions. Each table column gives the differential flux in m^-2 sr^-1 s^-1 GV^-1 together with the per-bin statistical error and the total systematic error, which combines the acceptance, resolution, unfolding, and absolute-rigidity-scale components in quadrature. The tables do not provide a bin-to-bin or cross-species covariance matrix.\n\nThe earlier AMS result is that the neon, magnesium, and silicon fluxes share the same rigidity dependence above 86.5 GV and that their rigidity dependence is distinctly different from the helium-carbon-oxygen-iron fluxes; this is the prior state of the problem. Whether the sulfur flux joins the neon-magnesium-silicon primary cosmic-ray class at high rigidity is decided by the S/Si, S/Ne, and S/Mg flux ratios in the shared rigidity bins with the same binning and the same observation window.\n\nThe task is to load the four official tables from task/data/, verify that the bin edges are shared, compute the S/Si, S/Ne, and S/Mg flux ratio in every shared bin, and propagate the per-bin statistical and total systematic errors assuming independent bins, stating that assumption explicitly. Average each ratio over the high-rigidity window R >= 100 GV and report the mean with its standard error. Confirm whether the average over the low-rigidity window R < 10 GV is inconsistent with the high-rigidity average, and compare the chi-squared of a constant model y = k with the broken power law y = k (R / R0)^Delta for R <= R0 and y = k for R > R0, with R0 free in the broken model. Fit both models over the same range above 5.9 GV.\n\nThe deliverable is a JSON file ratio_summary.json containing:\n- a \"ratios\" object with \"si\", \"ne\", and \"mg\" entries, each with a \"mean\" and a \"standard_error\" in flux ratio units;\n- a \"chi2\" object with \"constant\", \"broken_power_law\", and \"constant_vs_broken_ratio\" columns;\n- a \"class_assignment\" statement;\n- an \"independence_assumption\" sentence stating which independence assumption the analysis uses.\n\nDeliverable: write ratio_summary.json with the three high-rigidity ratio averages and standard errors, the chi-squared comparison of the constant and broken power-law models, and the class assignment statement with the justification under the independence assumption.",
+  "data": [
+    {
+      "name": "sulfur_flux.csv",
+      "path": "./data/sulfur_flux.csv",
+      "type": "measurement_data",
+      "description": "Public ten-year AMS sulfur differential flux table in 48 rigidity bins, 2.15 GV to 3.0 TV, with per-bin statistical and total systematic errors. Columns: rigidity_min GV, rigidity_max GV, sulfur_flux m^-2sr^-1s^-1GV^-1, sulfur_flux_error_statistical m^-2sr^-1s^-1GV^-1, sulfur_flux_error_acceptance m^-2sr^-1s^-1GV^-1, sulfur_flux_error_unfolding m^-2sr^-1s^-1GV^-1, sulfur_flux_error_rigidity_scale m^-2sr^-1s^-1GV^-1, sulfur_flux_error_systematic_total m^-2sr^-1s^-1GV^-1.",
+      "metadata": "./data/sulfur_flux.csv.metadata.json",
+      "provenance": "./data/sulfur_flux.csv.provenance.json"
+    },
+    {
+      "name": "silicon_flux.csv",
+      "path": "./data/silicon_flux.csv",
+      "type": "measurement_data",
+      "description": "Public ten-year AMS silicon differential flux table in the identical 48 rigidity bins and column conventions. Same suffix pattern for flux and error columns as the sulfur table.",
+      "metadata": "./data/silicon_flux.csv.metadata.json",
+      "provenance": "./data/silicon_flux.csv.provenance.json"
+    },
+    {
+      "name": "neon_flux.csv",
+      "path": "./data/neon_flux.csv",
+      "type": "measurement_data",
+      "description": "Public ten-year AMS neon differential flux table in the identical 48 rigidity bins and column conventions. Same suffix pattern for flux and error columns as the sulfur table.",
+      "metadata": "./data/neon_flux.csv.metadata.json",
+      "provenance": "./data/neon_flux.csv.provenance.json"
+    },
+    {
+      "name": "magnesium_flux.csv",
+      "path": "./data/magnesium_flux.csv",
+      "type": "measurement_data",
+      "description": "Public ten-year AMS magnesium differential flux table in the identical 48 rigidity bins and column conventions. Same suffix pattern for flux and error columns as the sulfur table.",
+      "metadata": "./data/magnesium_flux.csv.metadata.json",
+      "provenance": "./data/magnesium_flux.csv.provenance.json"
+    }
+  ],
+  "hep_data_contract": "v1",
+  "hep_task": {
+    "primary_task_type": "ratio_analysis",
+    "secondary_task_types": [
+      "spectrum_fit",
+      "systematics_propagation"
+    ],
+    "observable": "differential flux ratio of sulfur to silicon, neon, and magnesium",
+    "independent_variable": "rigidity",
+    "required_inputs": [
+      "sulfur flux table",
+      "silicon flux table",
+      "neon flux table",
+      "magnesium flux table"
+    ],
+    "required_outputs": [
+      "ratio summary report",
+      "class assignment statement"
+    ],
+    "difficulty": "integrated"
+  }
+}

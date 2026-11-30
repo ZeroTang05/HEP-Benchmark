@@ -1,0 +1,71 @@
+{
+  "task": "The published helium flux and the Li/He, Be/He, B/He, C/He, N/He, O/He flux ratios are provided across the 40 rigidity bins from 1.92 to 60.3 GV for 147 Bartels rotations. The time-averaged ratio spectra differ from a single power law, so each nucleus has its own rigidity spectral index. The flux ratios and their uncertainty columns are released in the supplementary tables. The same data show that the time variation of the Li/He, Be/He, B/He ratios is weaker than the helium flux variation below 3.64 GV, and that the C/He, N/He, O/He ratios are weaker below 2.15 GV. The question is how to relate this shielding of the modulation to the shape of the ratio spectrum.\n\nThe solver must define the spectral index difference Delta as the log derivative of the time-averaged flux ratio over consecutive rigidity bins, define K from the same time series of the ratio and the helium flux, and fit the linear relation K = xi * Delta in the lowest rigidity range. Fixed: the published bin edges, the helium flux time series in the same bins, and the ratio time series with their uncertainties. For the scored estimate, pair observations by Bartels rotation at fixed rigidity. Compute K by unweighted regression through the origin of the fractional deviation of the ratio on the fractional deviation of helium flux, with each deviation taken relative to its own temporal mean. Compute Delta as the slope of log time-averaged ratio against log arithmetic bin center: use the current bin and its neighbors, or two bins at the lowest edge. Fit K = xi * Delta by unweighted regression through the origin across all six species in the lowest bin and Li, Be and B in the next five bins (21 points across the first six rigidity bins, up to 3.64 GV). You may discuss alternative ranges and estimators separately.\n\nReport the fitted slope xi with its uncertainty, the estimate of Delta used, the fit range in rigidity, and a consistency assessment of whether the slope is rigidity-independent over the range.\n\nWrite report.json with the fitted slope as the numeric field xi, and include its uncertainty, the Delta estimator and fit range, and the consistency assessment.",
+  "hep_data_contract": "v1",
+  "hep_task": {
+    "primary_task_type": "spectrum_fit",
+    "secondary_task_types": ["ratio_analysis", "time_series_modulation"],
+    "observable": "relative solar modulation K_X/He and spectral-index difference Delta_X/He of the Li, Be, B, C, N, O to helium flux ratios",
+    "independent_variable": "rigidity in GV with 40 published bin edges from 1.92 to 60.3 GV",
+    "required_inputs": ["helium_flux.csv", "lithium_ratio.csv", "beryllium_ratio.csv", "boron_ratio.csv", "carbon_ratio.csv", "nitrogen_ratio.csv", "oxygen_ratio.csv"],
+    "required_outputs": ["report.json"],
+    "difficulty": "applied"
+  },
+  "data": [
+    {
+      "name": "helium_flux.csv",
+      "path": "./data/helium_flux.csv",
+      "type": "csv",
+      "description": "Time series of the AMS-02 helium differential flux in 40 rigidity bins for 147 Bartels rotations. Columns: rotation number, bin edges, helium flux (m^-2 sr^-1 s^-1 GV^-1), statistical error, time-dependent systematic error, time-independent systematic error, and systematic total error.",
+      "metadata": "./data/helium_flux.metadata.json",
+      "provenance": "./data/source_provenance.json"
+    },
+    {
+      "name": "lithium_ratio.csv",
+      "path": "./data/lithium_ratio.csv",
+      "type": "csv",
+      "description": "Lithium-to-helium flux ratio and its uncertainties (statistical, time-dependent, time-independent, systematic total), plus the lithium flux, in the same 147 rotations and 40 rigidity bins.",
+      "metadata": "./data/lithium_ratio.metadata.json",
+      "provenance": "./data/source_provenance.json"
+    },
+    {
+      "name": "beryllium_ratio.csv",
+      "path": "./data/beryllium_ratio.csv",
+      "type": "csv",
+      "description": "Beryllium-to-helium flux ratio and its uncertainties (statistical, time-dependent, time-independent, systematic total), plus the beryllium flux, in the same 147 rotations and 40 rigidity bins.",
+      "metadata": "./data/beryllium_ratio.metadata.json",
+      "provenance": "./data/source_provenance.json"
+    },
+    {
+      "name": "boron_ratio.csv",
+      "path": "./data/boron_ratio.csv",
+      "type": "csv",
+      "description": "Boron-to-helium flux ratio and its uncertainties (statistical, time-dependent, time-independent, systematic total), plus the boron flux, in the same 147 rotations and 40 rigidity bins.",
+      "metadata": "./data/boron_ratio.metadata.json",
+      "provenance": "./data/source_provenance.json"
+    },
+    {
+      "name": "carbon_ratio.csv",
+      "path": "./data/carbon_ratio.csv",
+      "type": "csv",
+      "description": "Carbon-to-helium flux ratio and its uncertainties (statistical, time-dependent, time-independent, systematic total), plus the carbon flux, in the same 147 rotations and 40 rigidity bins.",
+      "metadata": "./data/carbon_ratio.metadata.json",
+      "provenance": "./data/source_provenance.json"
+    },
+    {
+      "name": "nitrogen_ratio.csv",
+      "path": "./data/nitrogen_ratio.csv",
+      "type": "csv",
+      "description": "Nitrogen-to-helium flux ratio and its uncertainties (statistical, time-dependent, time-independent, systematic total), plus the nitrogen flux, in the same 147 rotations and 40 rigidity bins.",
+      "metadata": "./data/nitrogen_ratio.metadata.json",
+      "provenance": "./data/source_provenance.json"
+    },
+    {
+      "name": "oxygen_ratio.csv",
+      "path": "./data/oxygen_ratio.csv",
+      "type": "csv",
+      "description": "Oxygen-to-helium flux ratio and its uncertainties (statistical, time-dependent, time-independent, systematic total), plus the oxygen flux, in the same 147 rotations and 40 rigidity bins.",
+      "metadata": "./data/oxygen_ratio.metadata.json",
+      "provenance": "./data/source_provenance.json"
+    }
+  ]
+}

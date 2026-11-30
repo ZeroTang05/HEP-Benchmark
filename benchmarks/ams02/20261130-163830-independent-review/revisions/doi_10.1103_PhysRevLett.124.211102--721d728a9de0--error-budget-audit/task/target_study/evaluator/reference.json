@@ -1,0 +1,18 @@
+{
+  "schema_version": "researchfactory.hep_evaluator_reference.v1",
+  "values": {
+    "audit_quad_max": 0.0207051,
+    "audit_flux_ratio_max": 0.000582625,
+    "fit_delta_total": -0.043988,
+    "fit_delta_stat_only": -0.047511,
+    "fit_delta_change": -0.003523
+  },
+  "notes": [
+    "audit_quad_max: max |sqrt(acc^2 + unf^2 + scale^2) - sys_total| over all 8 auxiliary tables (SI-SVIII).",
+    "audit_flux_ratio_max: max |Table SI neon flux / Table SII magnesium flux - Table SIV Ne/Mg ratio| in the 66 rigidity bins.",
+    "fit_delta_total: inverse-variance weighted mean of the high-rigidity slope delta from Eq. (4) fits to the three O-flux ratios over the 41 bins with lower rigidity above 20 GV, with sigma = total error defined as the quadrature of the statistical and systematic error columns (the convention the paper states for its figure points).",
+    "fit_delta_stat_only: same fits with sigma = the statistical error column only.",
+    "fit_delta_change: delta_mean_stat_only - delta_mean_total.",
+    "The three O-flux ratio fits each use the two-branch power law with break at 86.5 GV; the inverse-variance weight uses the diagonal of the fit covariance matrix for the delta parameter."
+  ]
+}
