@@ -1,9 +1,0 @@
-{
-  "schema_version": "researchfactory.hep_evaluator_reference.v1",
-  "explanation": "Two-point slopes from the official table at the stated arithmetic bin midpoints, in fraction per decade of energy.",
-  "computed_from": "task/data/positron_fraction.csv",
-  "values": {
-    "slope_low_energy": -0.017899719544499718,
-    "slope_high_energy": 0.07812709013816135
-  }
-}

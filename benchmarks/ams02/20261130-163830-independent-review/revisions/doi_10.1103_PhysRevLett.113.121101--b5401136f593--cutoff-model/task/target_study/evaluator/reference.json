@@ -1,7 +1,0 @@
-{
-  "schema_version": "researchfactory.hep_evaluator_reference.v1",
-  "values": {
-    "ES_inv_TeVinv": 1.8144,
-    "chi2_dof": 0.5913
-  }
-}

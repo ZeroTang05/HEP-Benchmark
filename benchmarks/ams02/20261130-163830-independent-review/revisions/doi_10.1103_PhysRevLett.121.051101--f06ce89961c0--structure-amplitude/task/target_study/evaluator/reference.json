@@ -1,7 +1,0 @@
-{
-  "schema_version": "researchfactory.hep_evaluator_reference.v1",
-  "values": {
-    "ref_vanishing_rigidity_gv": 41.9
-  },
-  "notes": "Reference computed from ./data/tables-sm-all.csv: RMS of the 79-point proton flux time series per rigidity bin, compared with the mean statistical error; the significance drops to the 95% confidence level (significance <= 2) at the bin 41.9-45.1 GV, so the crossing vanishing rigidity is near 40 GV. The data-driven crossing lands at the bin boundary 41.9 GV; the reference value 40.0 GV is the published statement from the paper and the tolerance of 2.0 GV accepts the one-bin offset."
-}
