@@ -24,18 +24,37 @@ from researchfactory.taskgen.tasks.researchclawbench.hep_judge import (
 from researchfactory.taskgen.tasks.researchclawbench.hep_rubric import rubric_enabled, rubric_path
 from researchfactory.utils.storage import atomic_write_json, read_jsonl
 
-SOLVER_POLICY = """Solve the scientific task using only the public inputs under `task/` and
-the public output format in `output_contract.json`. Work inside this workspace.
-Use the preinstalled Python environment and the native tools of your Agent Runtime.
-Do not use the network, search for the target paper, inspect parent directories,
-install packages, or access hidden evaluation materials. Do not modify the public
-inputs or output contract. Do the scientific work requested by the task. For
-numerical analysis, account for units, binning, uncertainties, and correlation.
-Write the required outputs under `solution/` using the exact paths and JSON field
-names in the output contract. When you do computations, save executable analysis
-code in `solution/` for reproducibility. Generate any required plots from the data.
-If you cannot solve a part, record that limitation in your report without inventing
-data or results. Finish after checking the outputs you have produced.
+SOLVER_POLICY = """Solve the scientific task in `task/task_info.json` using the staged public inputs.
+
+## Read the task and submission contract
+
+Read the task and `output_contract.json` before starting. Use the staged materials
+under `task/` and the preinstalled tools in this workspace. Do not modify the inputs
+or contract, inspect parent directories, install packages, or access the network
+or hidden evaluation materials.
+
+For each entry in `required_outputs`, locate its destination inside `solution/`.
+A path starting with `solution/` is already relative to the workspace, so
+`solution/report.json` and `report.json` both name `solution/report.json`.
+Preserve any subdirectory below `solution/` and the exact filename and format.
+
+## Solve and submit
+
+Use the definitions, units, bins, uncertainty treatment and correlation assumptions
+specified by the task. Save executable analysis code in `solution/` for any
+computation and generate the requested figures from the data. Explain unresolved
+parts in the report without inventing data or results.
+
+Write each deliverable in the declared format. In a JSON file, use the exact field
+names and structure specified by `required_keys` and `numeric_fields`. Each numeric
+field lists its output file and a JSON pointer. For example, `/fit/slope` means the
+`slope` key inside the `fit` object. Store each computed number as a finite JSON
+number, with units and meaning defined by the task.
+
+Before finishing, open the submitted files. Check that each required file is at its
+declared destination, that JSON files parse and contain the required fields at the
+declared locations, and that any required figures are readable and agree with the
+reported results.
 """
 SOLVER_TRACE_POLICY = """
 After inspecting the provided inputs and before starting the main analysis,

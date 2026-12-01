@@ -81,6 +81,8 @@ def test_judge_prompt_requires_authoritative_deterministic_values(tmp_path: Path
     assert "deterministic score" in prompt
     assert "Do not read or search for hidden target-study files" in prompt
     assert "judge_result.json" in prompt
+    assert '"rubric_score": null' in prompt
+    assert "still\nscore the submission" in prompt
 
 
 def test_judge_result_must_preserve_deterministic_values(tmp_path: Path) -> None:
@@ -90,7 +92,8 @@ def test_judge_result_must_preserve_deterministic_values(tmp_path: Path) -> None
         "schema_version": HEP_JUDGEMENT_SCHEMA,
         "deterministic_score": 1.0,
         "deterministic_passed": True,
-        "scientific_assessment": "accepted",
+        "scientific_assessment": "needs_review",
+        "rubric_score": 0.0,
         "dimensions": [
             {"name": "method", "assessment": "pass", "reason": "clear"},
             {"name": "uncertainty", "assessment": "pass", "reason": "reported"},
@@ -101,12 +104,19 @@ def test_judge_result_must_preserve_deterministic_values(tmp_path: Path) -> None
 
     result = validate_judgement(path, deterministic)
 
-    assert result["scientific_assessment"] == "accepted"
+    assert result["scientific_assessment"] == "needs_review"
+    assert result["rubric_score"] == 0.0
 
     changed = json.loads(path.read_text(encoding="utf-8"))
     changed["deterministic_score"] = 0.5
     _json(path, changed)
     with pytest.raises(ValueError, match="changed the deterministic score"):
+        validate_judgement(path, deterministic)
+
+    changed["deterministic_score"] = 1.0
+    del changed["rubric_score"]
+    _json(path, changed)
+    with pytest.raises(ValueError, match="rubric_score must be a finite number"):
         validate_judgement(path, deterministic)
 
 
@@ -118,6 +128,7 @@ def test_judge_result_requires_all_scientific_dimensions(tmp_path: Path) -> None
         "deterministic_score": 1.0,
         "deterministic_passed": True,
         "scientific_assessment": "accepted",
+        "rubric_score": 1.0,
         "dimensions": [
             {"name": "method", "assessment": "pass", "reason": "clear"},
             {"name": "uncertainty", "assessment": "pass", "reason": "reported"},
