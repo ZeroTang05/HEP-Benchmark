@@ -58,6 +58,11 @@ class TaskOutcome:
     source_workspace: str = ""
     report_status: str = ""
     tasks: list[dict[str, Any]] = field(default_factory=list)
+    triage_model: str = ""
+    triage_decision: str = ""
+    escalated: bool = False
+    triage_duration_s: float = 0.0
+    deep_review_duration_s: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -561,6 +566,12 @@ class _ReviewContext:
     resume: bool
     skill_path: Path | None
     generation: dict[str, Any] | None
+    triage_model: str = ""
+    triage_reasoning_effort: str = ""
+    triage_timeout: int = 600
+    triage_max_turns: int = 40
+    triage_skill_path: Path | None = None
+    triage_runtime_extra: dict[str, Any] = field(default_factory=dict)
 
 
 def _review_sources(
@@ -623,7 +634,8 @@ def _review_fingerprint(
     context: _ReviewContext,
     source: _ReviewSource,
 ) -> str:
-    return Cache.key(
+    triage_enabled = bool(context.triage_model.strip())
+    parts: list[Any] = [
         "taskgen_review_input",
         "v1",
         context.task_type_name,
@@ -634,6 +646,8 @@ def _review_fingerprint(
             source.workspace,
             source.meta,
             context.skill_path,
+            triage_skill_path=context.triage_skill_path,
+            triage_enabled=triage_enabled,
         ),
         context.agent_name,
         context.model,
@@ -641,7 +655,17 @@ def _review_fingerprint(
         context.max_turns,
         context.timeout,
         context.generation,
-    )
+    ]
+    if triage_enabled:
+        parts.extend([
+            "progressive_triage_v1",
+            context.triage_model,
+            context.triage_reasoning_effort or context.reasoning_effort,
+            context.triage_max_turns,
+            context.triage_timeout,
+            {k: v for k, v in sorted(context.triage_runtime_extra.items()) if k != "api_key"},
+        ])
+    return Cache.key(*parts)
 
 
 def _review_workspace(
@@ -701,8 +725,142 @@ def _resume_review(
             source_workspace=str(source.workspace),
             report_status=str(prior.get("report_status") or ""),
             message="resume: already completed",
+            triage_model=str(prior.get("triage_model") or ""),
+            triage_decision=str(prior.get("triage_decision") or ""),
+            escalated=bool(prior.get("escalated", False)),
+            triage_duration_s=float(prior.get("triage_duration_s") or 0.0),
+            deep_review_duration_s=float(prior.get("deep_review_duration_s") or 0.0),
         )
     return None
+
+
+def _reset_task_subdir(workspace: Path, source_task: Path) -> None:
+    """在安全守卫重置现场时，用原始题包干净恢复 workspace/task 并清理残缺的科学报告。"""
+    task_root = workspace / "task"
+    if task_root.exists():
+        shutil.rmtree(task_root)
+    shutil.copytree(source_task, task_root)
+    sci_path = workspace / "scientific_review.json"
+    if sci_path.is_file():
+        sci_path.unlink()
+
+
+def _run_progressive_review(
+    context: _ReviewContext,
+    source: _ReviewSource,
+    workspace: Path,
+) -> tuple[Any, Path, dict[str, Any]]:
+    """执行三层递进审校：L0 快检 -> L1 初筛分诊 -> 按需 L2 深审。"""
+    from dataclasses import replace as dc_replace
+    from researchfactory.taskgen.tasks.researchclawbench.reviewer import (
+        TRIAGE_REPORT_NAME,
+        read_review_triage,
+    )
+    from researchfactory.utils.storage import atomic_write_json
+
+    if not getattr(context.review_type, "supports_progressive_triage", False):
+        raise ValueError(f"审核适配器不支持递进初筛：{context.task_type_name}")
+
+    _reset_workspace(context.output_root, workspace)
+    prepared_triage = context.review_type.prepare_triage(
+        source_workspace=source.workspace,
+        workspace=workspace,
+        source_meta=source.meta,
+        triage_skill_path=context.triage_skill_path,
+    )
+    prepared_triage = dc_replace(
+        prepared_triage,
+        meta={**prepared_triage.meta, **context.triage_runtime_extra, "model": context.triage_model},
+    )
+    triage_effort = context.triage_reasoning_effort or context.reasoning_effort
+    triage_result = execute_agent(
+        agent=context.agent,
+        prepared=prepared_triage,
+        task_type_name=f"{context.task_type_name}_review_triage",
+        model=context.triage_model,
+        reasoning_effort=triage_effort,
+        max_turns=context.triage_max_turns,
+        timeout=context.triage_timeout,
+        proxy="",
+        dry_run=context.dry_run,
+    )
+    routing: dict[str, Any] = {
+        "triage_model": context.triage_model,
+        "triage_decision": "dry_run" if context.dry_run else "",
+        "escalated": False,
+        "triage_duration_s": triage_result.duration_s,
+        "deep_review_duration_s": 0.0,
+    }
+    if context.dry_run:
+        return triage_result, prepared_triage.task_root, routing
+
+    triage_report: dict[str, Any] | None = None
+    auto_escalate_reason = ""
+    needs_reset = False
+
+    if not triage_result.ok:
+        auto_escalate_reason = f"triage_agent_{triage_result.status}:{triage_result.message[:200]}"
+        needs_reset = True
+    else:
+        try:
+            triage_report = read_review_triage(workspace)
+            routing["triage_decision"] = triage_report["decision"]
+            safe_to_close, reason, needs_reset = context.review_type.check_triage_safety(
+                workspace,
+                source_task_root=source.workspace / "task",
+                triage_report=triage_report,
+            )
+            if safe_to_close:
+                return triage_result, prepared_triage.task_root, routing
+            auto_escalate_reason = reason
+        except Exception as exc:  # noqa: BLE001 - 初筛报告异常时安全升级给深审模型
+            auto_escalate_reason = f"triage_report_error:{type(exc).__name__}:{exc}"
+            needs_reset = True
+
+    # 需要升级到第 2 层深审：如有必要先还原干净的 task/，并把升级原因写入 review_triage.json。
+    routing["escalated"] = True
+    if not routing["triage_decision"]:
+        routing["triage_decision"] = "escalate"
+    if needs_reset:
+        _reset_task_subdir(workspace, source.workspace / "task")
+    persisted_triage = dict(triage_report or {
+        "schema_version": "researchfactory.hep_review_triage.v1",
+        "decision": "escalate",
+        "confidence": "low",
+        "issues": [],
+        "repairs_applied": [],
+        "escalation_reasons": [auto_escalate_reason],
+        "summary": f"Stage 1 triage auto-escalated: {auto_escalate_reason}",
+    })
+    if auto_escalate_reason and auto_escalate_reason != "triage_requested_escalation":
+        persisted_triage["auto_escalated_reason"] = auto_escalate_reason
+    atomic_write_json(workspace / TRIAGE_REPORT_NAME, persisted_triage)
+
+    prepared_deep = context.review_type.prepare_deep_from_triage(
+        source_workspace=source.workspace,
+        workspace=workspace,
+        source_meta=source.meta,
+        skill_path=context.skill_path,
+        triage_report=persisted_triage,
+        escalation_note="" if auto_escalate_reason == "triage_requested_escalation" else auto_escalate_reason,
+    )
+    prepared_deep = dc_replace(
+        prepared_deep,
+        meta={**prepared_deep.meta, "model": context.model},
+    )
+    deep_result = execute_agent(
+        agent=context.agent,
+        prepared=prepared_deep,
+        task_type_name=f"{context.task_type_name}_review",
+        model=context.model,
+        reasoning_effort=context.reasoning_effort,
+        max_turns=context.max_turns,
+        timeout=context.timeout,
+        proxy="",
+        dry_run=False,
+    )
+    routing["deep_review_duration_s"] = deep_result.duration_s
+    return deep_result, prepared_deep.task_root, routing
 
 
 def _run_review_one(
@@ -719,14 +877,28 @@ def _run_review_one(
         if resumed:
             return resumed
         prior = read_json_or_none(workspace / "_meta.json") or {}
+        routing: dict[str, Any] = {
+            "triage_model": context.triage_model,
+            "triage_decision": "",
+            "escalated": False,
+            "triage_duration_s": 0.0,
+            "deep_review_duration_s": 0.0,
+        }
         if (
             context.resume and not context.dry_run
             and context.agent.supports_session_resume
             and prior.get("status") in {"timeout", "failed"}
             and prior.get("input_fingerprint") == fingerprint
+            and (not context.triage_model or prior.get("escalated") is True)
         ):
             result = context.agent.resume_interrupted(workspace, timeout=context.timeout)
             task_root = workspace / "task"
+            routing["triage_decision"] = str(prior.get("triage_decision") or "")
+            routing["escalated"] = bool(prior.get("escalated", False))
+            routing["triage_duration_s"] = float(prior.get("triage_duration_s") or 0.0)
+            routing["deep_review_duration_s"] = result.duration_s
+        elif context.triage_model.strip():
+            result, task_root, routing = _run_progressive_review(context, source, workspace)
         else:
             _reset_workspace(context.output_root, workspace)
             prepared = context.review_type.prepare(
@@ -747,17 +919,28 @@ def _run_review_one(
                 proxy="",
                 dry_run=context.dry_run,
             )
+            routing["deep_review_duration_s"] = result.duration_s
+        total_duration = (
+            routing["triage_duration_s"] + routing["deep_review_duration_s"]
+            if context.triage_model.strip()
+            else result.duration_s
+        )
         outcome = TaskOutcome(
             target_id=target_id,
             workspace=str(workspace),
             status="dry_run" if result.ok and context.dry_run else result.status,
             agent_status=result.status,
             message=result.message,
-            duration_s=result.duration_s,
+            duration_s=total_duration,
             attempts=1,
             input_fingerprint=fingerprint,
             phase="review",
             source_workspace=str(source.workspace),
+            triage_model=routing["triage_model"],
+            triage_decision=routing["triage_decision"],
+            escalated=routing["escalated"],
+            triage_duration_s=routing["triage_duration_s"],
+            deep_review_duration_s=routing["deep_review_duration_s"],
         )
         if result.ok and not context.dry_run:
             clean_generated_files(task_root)
@@ -822,6 +1005,12 @@ def run_review_batch(
     generation: dict[str, Any] | None = None,
     on_progress: Callable[[int, int, TaskOutcome], None] | None = None,
     agent_adapter: AgentAdapter | None = None,
+    triage_model: str = "",
+    triage_reasoning_effort: str = "",
+    triage_timeout: int = 600,
+    triage_max_turns: int = 40,
+    triage_skill_path: Path | None = None,
+    triage_runtime_extra: dict[str, Any] | None = None,
 ) -> list[TaskOutcome]:
     review_type = get_review_type(task_type_name)
     review_type.require_agent(agent_name)
@@ -844,6 +1033,12 @@ def run_review_batch(
         resume=resume,
         skill_path=skill_path,
         generation=generation,
+        triage_model=triage_model.strip(),
+        triage_reasoning_effort=triage_reasoning_effort.strip(),
+        triage_timeout=triage_timeout,
+        triage_max_turns=triage_max_turns,
+        triage_skill_path=triage_skill_path,
+        triage_runtime_extra=dict(triage_runtime_extra or {}),
     )
     return parallel_map(
         partial(_run_review_one, context),

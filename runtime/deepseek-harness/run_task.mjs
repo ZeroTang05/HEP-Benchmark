@@ -53,6 +53,15 @@ async function main() {
   if (!Array.isArray(inputModalities) || inputModalities.some(value => !["text", "image"].includes(value))) {
     throw new Error("input_modalities must contain only text or image");
   }
+  const rawContextWindow = request.context_window ?? process.env.DEEPSEEK_CONTEXT_WINDOW;
+  const contextWindow = rawContextWindow !== undefined && String(rawContextWindow).trim() !== ""
+    ? Number(rawContextWindow)
+    : null;
+  if (contextWindow !== null && (!Number.isInteger(contextWindow) || contextWindow <= 0)) {
+    throw new Error(`context_window must be a positive integer; got ${rawContextWindow}`);
+  }
+  const modelMaxTokens = contextWindow !== null ? Math.min(24576, Math.max(2048, Math.floor(contextWindow / 4))) : null;
+  const reasoningEffort = String(request.reasoning_effort || process.env.REASONING_EFFORT || "").trim();
   const patchLines = [
     "- id: agent-default-model",
     "  config:",
@@ -79,10 +88,36 @@ async function main() {
       `        apiKeyEnv: ${yamlString(apiKeyEnv)}`,
       `        api: ${yamlString(api)}`,
       `        baseURL: ${yamlString(baseURL)}`,
+    );
+    if (reasoningEffort) {
+      patchLines.push(`        reasoning: ${yamlString(reasoningEffort)}`);
+    }
+    patchLines.push(
       "        models:",
       `          - id: ${yamlString(model)}`,
       `            name: ${yamlString(model)}`,
       `            input: ${JSON.stringify(inputModalities)}`,
+    );
+    if (reasoningEffort) {
+      patchLines.push(
+        "            reasoningEfforts:",
+        `              ${reasoningEffort}: ${yamlString(reasoningEffort)}`,
+      );
+    }
+    if (contextWindow !== null) {
+      patchLines.push(
+        `            contextWindow: ${contextWindow}`,
+        `            maxTokens: ${modelMaxTokens}`,
+      );
+    }
+  }
+  if (contextWindow !== null) {
+    const headroom = Math.min(12288, Math.max(2048, Math.floor((contextWindow - modelMaxTokens) * 0.14)));
+    patchLines.push(
+      "- id: compaction-basic",
+      "  config:",
+      "    thresholdRatio: 0.76",
+      `    headroomTokens: ${headroom}`,
     );
   }
   const researchServices = request.research_services === true;

@@ -21,7 +21,6 @@ from researchfactory.taskgen.tasks.researchclawbench.hep_evaluator import CONTRA
 from researchfactory.taskgen.tasks.researchclawbench.hep_judge import (
     observable_trace, run_hep_judge, uses_trace, validate_judgement,
 )
-from researchfactory.taskgen.tasks.researchclawbench.hep_rubric import rubric_enabled, rubric_path
 from researchfactory.utils.storage import atomic_write_json, read_jsonl
 
 SOLVER_POLICY = """Solve the scientific task in `task/task_info.json` using the staged public inputs.
@@ -37,6 +36,17 @@ For each entry in `required_outputs`, locate its destination inside `solution/`.
 A path starting with `solution/` is already relative to the workspace, so
 `solution/report.json` and `report.json` both name `solution/report.json`.
 Preserve any subdirectory below `solution/` and the exact filename and format.
+
+## Plan the work
+
+After reading the task and inspecting the public inputs, use `todo_write` to
+record a short, task-specific plan. Name the concrete data or evidence you will
+use, the main steps in order, and how you will check the result.
+Record the plan successfully before starting the main analysis or writing the
+answer. Update the checklist as work progresses. When new evidence changes the
+approach, revise the affected steps and record what prompted the change.
+If the task asks for predictions or competing explanations, state them before
+running the relevant tests.
 
 ## Solve and submit
 
@@ -55,12 +65,6 @@ Before finishing, open the submitted files. Check that each required file is at 
 declared destination, that JSON files parse and contain the required fields at the
 declared locations, and that any required figures are readable and agree with the
 reported results.
-"""
-SOLVER_TRACE_POLICY = """
-After inspecting the provided inputs and before starting the main analysis,
-state your short plan in a visible progress message. If the task calls for
-predictions or competing explanations, state them before running their tests.
-Record material changes to the approach as they happen.
 """
 
 
@@ -113,15 +117,12 @@ def _cached_stage(root: Path, fingerprint: str) -> dict[str, Any] | None:
 def run_solver(task_root: Path, root: Path, *, model: str, timeout: int) -> dict[str, Any]:
     """在独立目录中运行解题代理，只提供公开材料和提交格式。"""
     contract = public_output_contract(task_root)
-    groups = json.loads(rubric_path(task_root).read_text(encoding="utf-8"))["groups"] if rubric_enabled(task_root) else []
-    trace_required = uses_trace(groups)
-    prompt = SOLVER_POLICY + (SOLVER_TRACE_POLICY if trace_required else "")
     public_hash = Cache.key(
         sha256_file(task_root / "task_info.json"),
         tree_digest(task_root / "data"), tree_digest(task_root / "related_work"),
     )
     fingerprint = Cache.key(
-        "hep_solver.v2", public_hash, contract, prompt, model,
+        "hep_solver.v2", public_hash, contract, SOLVER_POLICY, model,
         os.environ.get("DEEPSEEK_PROVIDER"), os.environ.get("DEEPSEEK_BASE_URL"),
     )
     cached = _cached_stage(root, fingerprint)
@@ -138,7 +139,7 @@ def run_solver(task_root: Path, root: Path, *, model: str, timeout: int) -> dict
     atomic_write_json(root / "_meta.json", {"status": "running", "input_fingerprint": fingerprint, "workspace": str(workspace)})
     result = get_agent("deepseek_harness").generate(TaskGenJob(
         target={"target_id": "public-hep-task"}, workspace=workspace,
-        prompt=prompt, task_type="hep_solver", model=model,
+        prompt=SOLVER_POLICY, task_type="hep_solver", model=model,
         max_turns=120, timeout=timeout,
     ))
     if not result.ok:
@@ -166,7 +167,8 @@ def run_assessment(
     solver = run_solver(task_root, output_root / "solver" / name, model=model, timeout=solver_timeout)
     record_phase(output_root, "score", name)
     evaluation = EVALUATOR.evaluate(task_root, Path(solver["artifacts"])).to_dict()
-    solver_trace = observable_trace(Path(solver["events_path"])) if uses_trace(evaluation.get("rubric", [])) else None
+    events_path = Path(solver["events_path"])
+    solver_trace = observable_trace(events_path) if uses_trace(evaluation.get("rubric", [])) else None
     score_root = output_root / "scores" / name
     score_path = score_root / "evaluation.json"
     atomic_write_json(score_path, evaluation)
@@ -189,7 +191,7 @@ def run_assessment(
         result = run_hep_judge(
             task_root=task_root, solver_root=Path(solver["artifacts"]), evaluation_path=score_path,
             workspace=workspace, model=model, timeout=judge_timeout,
-            solver_trace=solver_trace,
+            solver_trace=solver_trace, solver_events_path=events_path,
         )
         if not result.ok:
             raise RuntimeError(f"Judge 运行失败：{result.status}: {result.message}")
@@ -202,7 +204,12 @@ def run_assessment(
             "artifacts": str(artifacts), "artifacts_sha256": tree_digest(artifacts),
             "model": model, "duration_s": result.duration_s,
         })
-    judgement = validate_judgement(judge_root / "result/judge_result.json", evaluation, solver_trace=solver_trace)
+    judgement = validate_judgement(
+        judge_root / "result/judge_result.json",
+        evaluation,
+        solver_trace=solver_trace,
+        solver_events_path=events_path,
+    )
     atomic_write_json(judge_root / "judge_result.json", judgement)
     return {"workspace": name, "evaluation": evaluation, "judgement": judgement}
 

@@ -43,6 +43,15 @@ class TaskgenReviewSettings:
     task_timeout: int
     max_turns: int
     skill_path: Path | None
+    triage_model: str = ""
+    triage_reasoning_effort: str = ""
+    triage_timeout: int = 600
+    triage_max_turns: int = 40
+    triage_skill_path: Path | None = None
+    triage_provider: str = ""
+    triage_base_url: str = ""
+    triage_api: str = ""
+    triage_api_key_env: str = ""
 
 
 @dataclass(frozen=True)
@@ -100,7 +109,7 @@ def load_config(overrides: Sequence[str] | None = None, *, apply_compat: bool = 
         raise ValueError("HEP 流水线使用 deepseek_harness")
     if task["task_type"] != "researchclawbench":
         raise ValueError("HEP 任务使用 researchclawbench 数据合同")
-    if min(task["jobs"], review["jobs"], task["task_timeout"], review["task_timeout"]) <= 0:
+    if min(task["jobs"], review["jobs"], task["task_timeout"], review["task_timeout"], review["triage_timeout"]) <= 0:
         raise ValueError("并发数与超时时间必须大于零")
     raw_paths = data["paths"]
     return Settings(
@@ -108,7 +117,11 @@ def load_config(overrides: Sequence[str] | None = None, *, apply_compat: bool = 
         taskgen=TaskgenSettings(
             agent=task["agent"], task_type=task["task_type"],
             agent_configs={name: TaskgenAgentConfig(**entry) for name, entry in task["agent_configs"].items()},
-            review=TaskgenReviewSettings(**{**review, "skill_path": optional(review["skill_path"])}),
+            review=TaskgenReviewSettings(**{
+                **review,
+                "skill_path": optional(review["skill_path"]),
+                "triage_skill_path": optional(review.get("triage_skill_path", "")),
+            }),
             jobs=task["jobs"], task_timeout=task["task_timeout"], max_turns=task["max_turns"],
             skill_path=optional(task["skill_path"]),
         ),

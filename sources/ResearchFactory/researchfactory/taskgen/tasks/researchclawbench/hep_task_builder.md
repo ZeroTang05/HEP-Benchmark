@@ -9,23 +9,33 @@ scripts outside the package and remove them when complete.
 ## Public task
 
 Use the entry's `public_context` and verify it against the real sources. Give
-the Solver the background, physical constraints and input materials needed to
-reach the decision. Summarize only the facts that precede the choice. If the
-Solver must propose a hypothesis, provide the motivating evidence and question.
-If the Solver must choose a method, provide the goal or hypothesis and realistic
-resource and observation constraints. Preserve the choice the entry assigns to
-the Solver when defining the deliverable. A purely qualitative task may keep
-`data: []` with the real scientific context in the task description and the
-supporting literature in `related_work/`.
+the Solver the background, physical constraints, experimental conventions that
+cannot be deduced from the raw files alone, and the output contract needed to
+reach an independently verifiable decision. Keep the prompt concise and end-to-end:
+do not write a numbered step-by-step coding walkthrough, prescribe libraries such
+as `pandas` or `csv`, reveal exact post-filter row counts, spell out standard
+uncertainty-combination formulas, or state the exact statistical limitation or
+conclusion that the rubric evaluates. Summarize only the facts that precede the
+choice, and keep the granularity of public instructions aligned with every item
+in the scoring rubric.
+
+When `knowledge_understanding` is assessed alongside planning, hypothesis
+generation, or data analysis, turn it into a consequential prerequisite
+decision grounded in `related_work/` or data metadata (for example, identifying
+the physical regime, experimental convention, or nuisance effect that governs
+downstream model or bin selection) so an error directly affects the analysis.
+A purely qualitative task may keep `data: []` with the real scientific context
+in the task description and the supporting literature in `related_work/`.
 
 When calculation needs measurements, use the actual files named in the plan
 from `../../_paper_cache/`. Check its `index.json`, use pandas or Python's
-`csv` module on the official files, and preserve units and uncertainties.
-Search for relevant prior work and save a useful open PDF with
-`add_related_pdf`, or reuse a matching cached candidate. Record the sources
-and their purposes in `task/related_work/references.json`. Check that neither
-the context nor a supporting document gives away the assessed decision or result.
-Keep the shared cache and target study private. Use the existing environment.
+`csv` module on the official files while building the reference, and preserve
+units and uncertainties. Search for relevant prior work and save a useful open
+PDF with `add_related_pdf`, or reuse a matching cached candidate. Record the
+sources and their purposes in `task/related_work/references.json`. Check that
+neither the context nor a supporting document gives away the assessed decision
+or result. Keep the shared cache and target study private. Use the existing
+environment.
 
 ## Private evaluation
 
@@ -37,13 +47,30 @@ Use the exact names in `decision_checks`, including capitalization. For
 `judge:<id>`, use that rubric ID with `"check": "judge"`. When scoring
 calculations, run the hidden reference script on the public inputs and verify
 bin counts, fit settings and reference values. Use separate public field names
-and private reference keys.
+and private reference keys. Move deterministic cross-field relations (such as
+non-negative chi-squared values or `delta_chi2 = chi2_single - chi2_two_region`)
+and non-duplicate field requirements into `schema.json` `consistency_checks`
+and `distinct_value_checks` whenever applicable.
 
-Give the promised capabilities individual scoring criteria. Use
-`"evidence": "trace"` when the evidence is an observable action or its timing,
-such as proposing a prediction before testing it. Give the Solver enough
-information to know what to submit. Require actual execution where tool or model
-operation is assessed.
+Give the promised capabilities substantive individual scoring criteria:
+- Mark core physical conclusions, decisive equations, or key scientific gates
+  with `"critical": true` and give them meaningful weight so a submission with
+  a reversed conclusion or mathematical self-contradiction cannot pass or score
+  high through peripheral items.
+- Use `"evidence": "trace"` when the evidence is an observable action or its
+  timing, such as proposing a task-specific plan or prediction before running
+  the relevant calculation or test.
+- Assess `tool_use` through substantive scientific execution and verification
+  (such as running scientific analysis/fitting routines, checking convergence,
+  residuals, or independent cross-checks), never through routine JSON parsing
+  or checking which CSV library was imported.
+- Give the Solver enough information to know what to submit without leaking the
+  steps or conclusions being scored.
 
 Run `python -m researchfactory.taskgen.tasks.researchclawbench.validate_package --task-root task`
-and resolve the reported issues before finishing.
+and your hidden reference script. Whenever any script or validator reports an
+error, treat it as a rework signal rather than a stopping point: read the exact
+diagnostics, cross-check `../../task_series.json` for exact `decision_checks`
+names and `capabilities`, fix the real root cause in `task/`, and rerun until
+the validator reports `"valid": true` with zero errors. Only conclude once all
+checks pass.

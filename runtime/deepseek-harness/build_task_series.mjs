@@ -10,7 +10,11 @@ export const inject = ["subagents", "tools"];
 
 const runFile = promisify(execFile);
 const validator = "researchfactory.taskgen.tasks.researchclawbench.validate_package";
-const parallelism = 8; // 与 DSH 同时运行的子会话上限一致。
+const rawParallelism = process.env.HEP_SUBAGENT_PARALLELISM?.trim();
+const parallelism = rawParallelism ? Number(rawParallelism) : 8; // 默认与 DSH 同时运行的子会话上限一致，可通过环境变量调低。
+if (!Number.isInteger(parallelism) || parallelism <= 0 || parallelism > 8) {
+  throw new Error(`HEP_SUBAGENT_PARALLELISM must be an integer between 1 and 8; got ${rawParallelism}`);
+}
 
 /** 复用 Python 的题包合同，错误直接返回给定题会话。 */
 async function validate(workspace, flag, signal) {

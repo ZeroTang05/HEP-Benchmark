@@ -26,7 +26,23 @@ def build_parser() -> argparse.ArgumentParser:
     """定义模型切换与小规模试运行参数。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", help="连接配置；默认使用 local，读取本机 .env")
-    parser.add_argument("--model", help="临时覆盖 .env 中的默认模型名")
+    parser.add_argument("--model", help="临时覆盖 .env 中的默认模型名（作为未单独指定阶段模型的默认值）")
+    parser.add_argument("--build-model", help="覆盖 build 阶段模型名")
+    parser.add_argument("--review-model", help="覆盖 review 深审阶段模型名")
+    parser.add_argument("--review-effort", help="覆盖 review 深审阶段 reasoning_effort")
+    parser.add_argument(
+        "--review-triage-model",
+        default=os.environ.get("HEP_REVIEW_TRIAGE_MODEL") or None,
+        help="启用递进审校：指定第 1 层初筛模型名；留空则直接单阶段深审",
+    )
+    parser.add_argument(
+        "--review-triage-effort",
+        default=os.environ.get("HEP_REVIEW_TRIAGE_EFFORT") or None,
+        help="递进审校第 1 层初筛 reasoning_effort（如 medium / high）",
+    )
+    parser.add_argument("--review-triage-timeout", type=positive_int, default=600, help="递进审校第 1 层初筛超时秒数")
+    parser.add_argument("--review-triage-profile", help="可选：为初筛阶段指定独立的 model_profiles.json 配置（支持不同端点与密钥）")
+    parser.add_argument("--assessment-model", help="覆盖 solver/judge 评测阶段模型名")
     parser.add_argument(
         "--pool", type=Path,
         default=os.environ.get("HEP_POOL", str(PROJECT_ROOT / "inputs/ams02-publications/target_study_pool.jsonl")),
@@ -77,7 +93,31 @@ def main() -> int:
         return subprocess.run(command, cwd=PROJECT_ROOT, env={**os.environ, **load_tool_env()}, check=False).returncode
 
     profile = load_profile(args.profile, model=args.model)
-    print(json.dumps(profile.public_config(), ensure_ascii=False, indent=2), flush=True)
+    build_model = (args.build_model or profile.model).strip()
+    review_model = (args.review_model or profile.model).strip()
+    assessment_model = (args.assessment_model or profile.model).strip()
+    triage_profile = (
+        load_profile(args.review_triage_profile, model=args.review_triage_model)
+        if args.review_triage_profile
+        else None
+    )
+    triage_model = (
+        args.review_triage_model
+        or (triage_profile.model if triage_profile is not None else "")
+        or ""
+    ).strip()
+
+    public_cfg = {
+        **profile.public_config(),
+        "stage_models": {
+            "build": build_model,
+            "review_triage": triage_model or None,
+            "review_deep": review_model,
+            "assessment": assessment_model,
+        },
+        **({"review_triage_profile": triage_profile.public_config()} if triage_profile is not None else {}),
+    }
+    print(json.dumps(public_cfg, ensure_ascii=False, indent=2), flush=True)
     if args.show_config:
         return 0
 
@@ -89,6 +129,12 @@ def main() -> int:
     prepared_pool = output_root / "prepared_pool.jsonl"
     review_root = output_root / "reviewed"
     env = profile.runtime_env()
+    if triage_profile is not None:
+        env["RESEARCHFACTORY_TRIAGE_API_KEY"] = triage_profile.api_key
+        env["HEP_REVIEW_TRIAGE_PROVIDER"] = triage_profile.provider
+        env["HEP_REVIEW_TRIAGE_BASE_URL"] = triage_profile.base_url
+        env["HEP_REVIEW_TRIAGE_API"] = triage_profile.api
+        env["HEP_REVIEW_TRIAGE_API_KEY_ENV"] = "RESEARCHFACTORY_TRIAGE_API_KEY"
     prior_coverage = json.loads(args.coverage_report.read_text(encoding="utf-8")) if args.coverage_report else None
     command = [sys.executable, "-m", "researchfactory"]
     cache_args = [
@@ -102,7 +148,7 @@ def main() -> int:
         plan_args.extend(["--coverage-report", str(args.coverage_report.resolve())])
     task_args = [
         "taskgen", "--task-type", "researchclawbench",
-        "--agent", "deepseek_harness", "--model", profile.model,
+        "--agent", "deepseek_harness", "--model", build_model,
         "--pool", str(prepared_pool), "--output-root", str(output_root),
         "--jobs", str(args.jobs), f"taskgen.task_timeout={args.build_timeout}",
     ]
@@ -110,19 +156,29 @@ def main() -> int:
         cache_args.extend(["--limit", str(args.limit)])
     if args.dry_run:
         task_args.append("--dry-run")
+    review_args = [
+        "taskgen", "--phase", "review", "--task-type", "researchclawbench",
+        "--agent", "deepseek_harness", "--model", review_model,
+        "--input-root", str(output_root), "--output-root", str(review_root),
+        "--pool", str(prepared_pool),
+        "--jobs", str(args.jobs), f"taskgen.review.task_timeout={args.review_timeout}",
+    ]
+    if args.review_effort:
+        review_args.extend(["--reasoning-effort", args.review_effort])
+    if triage_model:
+        review_args.extend([
+            "--triage-model", triage_model,
+            "--triage-timeout", str(args.review_triage_timeout),
+        ])
+        if args.review_triage_effort:
+            review_args.extend(["--triage-effort", args.review_triage_effort])
     stages = [
         ("cache", cache_args), ("plan", command + plan_args), ("build", command + task_args),
-        ("review", command + [
-            "taskgen", "--phase", "review", "--task-type", "researchclawbench",
-            "--agent", "deepseek_harness", "--model", profile.model,
-            "--input-root", str(output_root), "--output-root", str(review_root),
-            "--pool", str(prepared_pool),
-            "--jobs", str(args.jobs), f"taskgen.review.task_timeout={args.review_timeout}",
-        ]),
+        ("review", command + review_args),
         ("assessment", [
             sys.executable, "-m", "researchfactory.taskgen.tasks.researchclawbench.hep_assessment",
             "--review-root", str(review_root), "--build-root", str(output_root),
-            "--output-root", str(output_root), "--model", profile.model,
+            "--output-root", str(output_root), "--model", assessment_model,
             "--pool", str(prepared_pool),
             "--solver-timeout", str(args.solver_timeout), "--judge-timeout", str(args.judge_timeout),
         ]),
@@ -130,20 +186,29 @@ def main() -> int:
     if args.coverage_report:
         stages[-1][1].extend(["--coverage-report", str(args.coverage_report.resolve())])
     workflow = {
-        "schema_version": "researchfactory.hep_workflow.v1", "model": profile.public_config(),
+        "schema_version": "researchfactory.hep_workflow.v1", "model": public_cfg,
         "stages": ["cache", "plan", "build", "review", "solver", "score", "judge", "report"],
         "through": args.through, "dry_run": args.dry_run,
         "paths": {"build": str(output_root), "review": str(review_root), "solver": str(output_root / "solver"), "score": str(output_root / "scores"), "judge": str(output_root / "judge")},
     }
     atomic_write_json(output_root / "workflow_plan.json", workflow)
     state = {"status": "running", "completed_stages": [], "current_stage": "cache"}
+    stage_models = {
+        "build": build_model,
+        "review": review_model,
+        "assessment": assessment_model,
+    }
     for name, arguments in stages:
         if args.dry_run and name in {"review", "assessment"}:
             break
         state.update(current_stage=name, updated_at=datetime.now(timezone.utc).isoformat())
         atomic_write_json(output_root / "workflow_state.json", state)
         print(f"[workflow] {name}", flush=True)
-        completed = subprocess.run(arguments, cwd=PROJECT_ROOT, env=env, check=False)
+        stage_env = dict(env)
+        if name in stage_models:
+            stage_env["DEEPSEEK_MODEL"] = stage_models[name]
+            stage_env["MODEL_NAME"] = stage_models[name]
+        completed = subprocess.run(arguments, cwd=PROJECT_ROOT, env=stage_env, check=False)
         if completed.returncode:
             state = json.loads((output_root / "workflow_state.json").read_text(encoding="utf-8"))
             state.update(status="failed", exit_code=completed.returncode)

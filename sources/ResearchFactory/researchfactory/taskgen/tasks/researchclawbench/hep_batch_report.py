@@ -9,6 +9,7 @@ from typing import Any
 
 from researchfactory.taskgen.core.stages import built_tasks
 from researchfactory.taskgen.tasks.researchclawbench.hep_rubric import CAPABILITIES, task_capabilities
+from researchfactory.taskgen.tasks.researchclawbench.hep_trace_metrics import aggregate_tool_call_metrics
 from researchfactory.utils.storage import atomic_write_json
 
 
@@ -62,6 +63,7 @@ def collect_batch_report(
                 return _json(_stage_file(root, workspace, filename))
 
             review = artifact(review_root, "hep_review_report.json")
+            review_meta = _json(review_root / name / "_meta.json") if review_root is not None else {}
             published = review.get("status") in {"accepted", "repaired"}
             reviewed = review_root / name if review_root else child
             evaluation = artifact(score_root, "evaluation.json") if not variant or published else {}
@@ -82,6 +84,13 @@ def collect_batch_report(
                 "model": meta.get("model"),
                 "event_count": runtime.get("event_count"),
                 "review_status": review.get("status"),
+                **({
+                    "review_triage": {
+                        "model": review_meta.get("triage_model"),
+                        "decision": review_meta.get("triage_decision"),
+                        "escalated": bool(review_meta.get("escalated", False)),
+                    }
+                } if review_meta.get("triage_decision") else {}),
                 "generated_capabilities": task_capabilities(child / "task"),
                 "reviewed_capabilities": task_capabilities(reviewed / "task") if published else [],
                 "capability_scores": judge.get("capability_scores", {}),
@@ -91,7 +100,16 @@ def collect_batch_report(
                 "deterministic_passed": evaluation.get("passed"),
                 "rubric_score": judge.get("rubric_score"),
                 "scientific_assessment": judge.get("scientific_assessment"),
-                "fully_accepted": published and evaluation.get("passed") is True and judge.get("scientific_assessment") == "accepted",
+                "fully_accepted": (
+                    published
+                    and evaluation.get("passed") is True
+                    and judge.get("scientific_assessment") == "accepted"
+                    and not judge.get("critical_failed")
+                    and not (judge.get("consistency_audit") or {}).get("needs_secondary_review", False)
+                ),
+                **({"critical_failed": judge["critical_failed"]} if judge.get("critical_failed") else {}),
+                **({"consistency_audit": judge["consistency_audit"]} if isinstance(judge.get("consistency_audit"), dict) else {}),
+                **({"tool_call_metrics": judge["tool_call_metrics"]} if isinstance(judge.get("tool_call_metrics"), dict) else {}),
             })
     prior = prior_coverage or {}
     coverage_entries = {
@@ -120,6 +138,18 @@ def collect_batch_report(
             "scored_tasks": len(scored),
             "mean_score": math.fsum(scored) / len(scored) if scored else None,
         }
+    tool_items = [entry["tool_call_metrics"] for entry in entries if "tool_call_metrics" in entry]
+    triage_items = [entry["review_triage"] for entry in entries if "review_triage" in entry]
+    triage_summary = (
+        {
+            "total": len(triage_items),
+            "decisions": dict(sorted(Counter(str(x.get("decision") or "") for x in triage_items).items())),
+            "escalated": sum(1 for x in triage_items if x.get("escalated")),
+            "saved_deep_reviews": sum(1 for x in triage_items if not x.get("escalated")),
+        }
+        if triage_items
+        else None
+    )
     return {
         "schema_version": "researchfactory.hep_batch_report.v1",
         "input_root": str(input_root),
@@ -133,6 +163,8 @@ def collect_batch_report(
         "uncovered_capabilities": [
             name for name in CAPABILITIES if not coverage[name][f"{coverage_basis}_tasks"]
         ],
+        **({"review_triage_summary": triage_summary} if triage_summary else {}),
+        **({"tool_call_summary": aggregate_tool_call_metrics(tool_items)} if tool_items else {}),
         "entries": entries,
     }
 

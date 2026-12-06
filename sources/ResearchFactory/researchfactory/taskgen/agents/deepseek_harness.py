@@ -27,7 +27,8 @@ TRACE_DIRNAME = "agent_trace"
 
 def build_request(job: TaskGenJob) -> dict[str, Any]:
     """把统一任务对象转换成 DeepSeek Harness 的运行请求。"""
-    trace_dir = job.workspace / TRACE_DIRNAME
+    trace_subdir = str(job.extra.get("trace_subdir") or "").strip()
+    trace_dir = job.workspace / TRACE_DIRNAME / trace_subdir if trace_subdir else job.workspace / TRACE_DIRNAME
     instructions = []
     if job.system_prompt:
         instructions.append(job.system_prompt)
@@ -54,18 +55,23 @@ def build_request(job: TaskGenJob) -> dict[str, Any]:
         or os.environ.get("DEEPSEEK_API_PROTOCOL")
         or ("anthropic-messages" if base_url and provider != "deepseek-official" else "")
     )
+    # extra.model 用于多阶段显式模型路由（优先级最高），其次为环境变量 DEEPSEEK_MODEL，最后回退到 job.model。
     model = str(
         job.extra.get("model")
         or os.environ.get("DEEPSEEK_MODEL")
         or job.model
     )
+    raw_cw = job.extra.get("context_window") or os.environ.get("DEEPSEEK_CONTEXT_WINDOW", "").strip()
+    context_window = int(raw_cw) if raw_cw else None
+    input_modalities = job.extra.get("input_modalities") or json.loads(os.environ.get("DEEPSEEK_MODEL_INPUT", '["text"]'))
     return {
         "schema_version": "researchfactory.deepseek_harness_request.v1",
         "target_id": job.target_id,
         "task_type": job.task_type,
         "provider": provider,
         "model": model,
-        "input_modalities": json.loads(os.environ.get("DEEPSEEK_MODEL_INPUT", '["text"]')),
+        **({"context_window": context_window} if context_window is not None else {}),
+        "input_modalities": list(input_modalities),
         "api": api,
         "base_url": base_url,
         "api_key_env": api_key_env,
@@ -136,8 +142,12 @@ class DeepSeekHarnessAgent(AgentAdapter):
         workspace.mkdir(parents=True, exist_ok=True)
         job.workspace = workspace
         request = build_request(job)
-        request_path = workspace / REQUEST_NAME
+        trace_dir = Path(request["trace_dir"])
+        trace_dir.mkdir(parents=True, exist_ok=True)
+        request_path = trace_dir / REQUEST_NAME if job.extra.get("trace_subdir") else workspace / REQUEST_NAME
         _write_request(request_path, request)
+        if request_path != workspace / REQUEST_NAME:
+            _write_request(workspace / REQUEST_NAME, request)
 
         if job.dry_run:
             return AgentResult(
@@ -145,10 +155,13 @@ class DeepSeekHarnessAgent(AgentAdapter):
                 returncode=0,
                 message="dry-run",
                 workspace=job.workspace,
-                meta={"dry_run": True, "request_path": str(request_path)},
+                meta={"dry_run": True, "request_path": str(request_path), "model": request["model"]},
             )
 
-        return self._execute(request, request_path, timeout=job.timeout)
+        agent_result = self._execute(request, request_path, timeout=job.timeout)
+        if job.extra.get("trace_subdir") and (workspace / RESULT_NAME).is_file():
+            (trace_dir / RESULT_NAME).write_bytes((workspace / RESULT_NAME).read_bytes())
+        return agent_result
 
     def resume_interrupted(self, workspace: Path, *, timeout: int) -> AgentResult:
         """复用原生会话的检查记录，另存恢复轨迹，避免重复执行整轮审核。"""

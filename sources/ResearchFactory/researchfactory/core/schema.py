@@ -21,7 +21,7 @@ class AgentConfigSchema:
 
 @dataclass
 class ReviewSchema:
-    """独立审核阶段的资源限制。"""
+    """独立审核阶段的资源与递进分诊配置（所有模型均留空由外部配置注入）。"""
     agent: str = "deepseek_harness"
     model: str = ""
     reasoning_effort: str = "high"
@@ -29,6 +29,15 @@ class ReviewSchema:
     task_timeout: int = 1800
     max_turns: int = 80
     skill_path: str = ""
+    triage_model: str = ""
+    triage_reasoning_effort: str = ""
+    triage_timeout: int = 600
+    triage_max_turns: int = 40
+    triage_skill_path: str = ""
+    triage_provider: str = ""
+    triage_base_url: str = ""
+    triage_api: str = ""
+    triage_api_key_env: str = ""
 
 
 @dataclass

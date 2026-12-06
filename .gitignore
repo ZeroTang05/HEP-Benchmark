@@ -5,8 +5,10 @@
 *.key
 *.pem
 
-# 运行产物、题包修订归档、论文缓存与日志
+# 运行产物、题包修订归档、论文缓存、外部参考库与日志
 /runs/
+/reference/
+/任务书/
 /benchmark-diff-archive/
 /output/
 /dist/

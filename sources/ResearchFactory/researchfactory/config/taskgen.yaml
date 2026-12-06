@@ -14,6 +14,15 @@ taskgen:
     task_timeout: 1800
     max_turns: 80
     skill_path: ""
+    triage_model: ""
+    triage_reasoning_effort: ""
+    triage_timeout: 600
+    triage_max_turns: 40
+    triage_skill_path: ""
+    triage_provider: ""
+    triage_base_url: ""
+    triage_api: ""
+    triage_api_key_env: ""
   jobs: 1
   task_timeout: 7200
   max_turns: 200

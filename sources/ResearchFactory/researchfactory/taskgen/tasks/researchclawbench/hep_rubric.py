@@ -62,11 +62,17 @@ def validate_rubric(value: Any, evaluator: dict[str, Any]) -> list[dict[str, Any
     capability_rubric = value["schema_version"] == CAPABILITY_SCHEMA
     groups = _rows(value.get("groups"), "groups")
     numeric = [f"numeric:{check['name']}" for check in evaluator.get("numeric_checks", [])]
+    consistency = [f"consistency:{check['name']}" for check in evaluator.get("consistency_checks", [])]
+    distinct = [f"distinct:{check['name']}" for check in evaluator.get("distinct_value_checks", [])]
     if (not numeric and not capability_rubric) or len(numeric) != len(set(numeric)):
         raise ValueError("the evaluator must have uniquely named numeric checks")
+    if len(consistency) != len(set(consistency)):
+        raise ValueError("the evaluator must have uniquely named consistency checks")
+    if len(distinct) != len(set(distinct)):
+        raise ValueError("the evaluator must have uniquely named distinct value checks")
     outputs = {f"required_output:{normalize_output_path(output['path'])}"
                for output in evaluator["required_outputs"]}
-    allowed = set(numeric) | set(outputs)
+    allowed = set(numeric) | set(consistency) | set(distinct) | set(outputs)
     seen: set[str] = set()
     automatic: Counter[str] = Counter()
     group_weights = []
@@ -81,6 +87,8 @@ def validate_rubric(value: Any, evaluator: dict[str, Any]) -> list[dict[str, Any
             _text(item.get("criterion"), f"{item_id}.criterion")
             item_weights.append(_weight(item.get("weight"), item_id))
             check = _text(item.get("check"), f"{item_id}.check")
+            if "critical" in item and type(item["critical"]) is not bool:
+                raise ValueError(f"{item_id}.critical must be a boolean")
             if "capability" in item and (not capability_rubric or item["capability"] not in CAPABILITIES):
                 raise ValueError(f"{item_id}.capability must identify a benchmark capability")
             if "capability" in item and check.startswith("required_output:"):
@@ -148,6 +156,16 @@ def scored_groups(groups: list[dict[str, Any]], outcomes: dict[str, bool]) -> li
                  for item in group["items"]]
         result.append({**group, "items": items, "earned": math.fsum(item["earned"] for item in items)})
     return result
+
+
+def critical_failures(groups: list[dict[str, Any]]) -> list[str]:
+    """返回已标记为 critical=True 且未通过的评分项 ID。"""
+    return [
+        item["id"]
+        for group in groups
+        for item in group["items"]
+        if item.get("critical") is True and not item.get("passed", False)
+    ]
 
 
 def rubric_path(root: Path) -> Path:

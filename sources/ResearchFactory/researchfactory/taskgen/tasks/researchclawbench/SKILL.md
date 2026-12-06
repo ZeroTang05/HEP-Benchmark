@@ -32,10 +32,21 @@ Do not create alternate schema files. Update the staged templates in place.
 
 ## Task Description
 
-Keep `task_info.task` focused on the public research goal: inputs, expected
-output, scientific target, and scope boundary. It is only the task description;
-do not put the agent execution protocol there. Put provenance and assumptions in
-data descriptions or the hidden checklist when needed.
+Keep `task_info.task` focused on the public research goal, necessary experimental conventions,
+and the output contract so the task tests end-to-end scientific problem solving rather than
+step-by-step instruction following:
+
+- **Keep (experimental protocol and output contract)**: the core scientific question, staged
+  input paths, domain conventions that cannot be inferred from the raw tables alone (such as
+  the model family under test, the nominal fit range, or an unrecorded correlated systematic
+  component stated in a table footnote), and the required output files, field names, and units.
+- **Omit (procedural walkthroughs and conclusion spoilers)**: numbered step-by-step coding
+  recipes, prescribed libraries (e.g., `pandas` or `csv`), exact post-filter row counts,
+  explicit algebraic error-combination formulas when standard uncertainty propagation applies,
+  and pre-stated statistical caveats or limitations that the checklist evaluates the Solver on.
+
+Do not put the agent execution protocol in `task_info.task`. Put provenance and detailed
+column metadata in the data sidecars and the hidden scoring criteria in the checklist.
 
 ## Capability Plan
 
@@ -205,11 +216,13 @@ Checklist `content` and `keywords` must not cite target-paper result values.
 
 ## Self Consistency
 
-Before validation, check that the text, data and related papers give the Solver
-everything it needs for the checklist. Add any necessary public information or
-revise the checklist. Run the reference script and the package validator. End
-the session when your package passes these checks. The separate Reviewer and
-Solver stages test the science and independent solvability.
+Before completion, check that the text, data and related papers give the Solver
+everything it needs for the checklist. Run the reference script and the package
+validator. Whenever a script or validator fails, diagnose the root cause, fix
+the actual package or checklist files, and rerun until all checks pass with zero
+errors; do not abandon the task on fixable script or schema errors. Conclude
+only after the package passes every validation check (the separate Reviewer and
+Solver stages then test the science and independent solvability).
 
 ## Workspace Hygiene
 

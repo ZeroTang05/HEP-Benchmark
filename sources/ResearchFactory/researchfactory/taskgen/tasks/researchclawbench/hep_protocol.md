@@ -79,8 +79,13 @@ Write `task/target_study/evaluator/schema.json` and `reference.json`.
 The schema uses `researchfactory.hep_evaluator.v1`. `required_outputs` is a list
 of objects with `path`, `format`, and `description`. Supported formats are
 `json`, `csv`, `figure`, and `text`. Output paths are relative to the Solver's
-solution directory. Each `numeric_checks` entry has `name`, `output`,
-`json_pointer`, `reference`, and nonnegative `abs_tolerance`.
+solution directory. Each `numeric_checks` entry has `name`, `output`, `json_pointer`, `reference`,
+and nonnegative `abs_tolerance`.
+When deterministic self-consistency or anti-placeholder rules apply, declare
+them in `schema.json` using optional `consistency_checks` (with `name`,
+`output`, `op` in `diff`/`sum`/`ratio`/`non_negative`/`gt`/`lt`/`ge`/`le`,
+`lhs`, and the required operands) and `distinct_value_checks` (with `name`,
+`output`, `json_pointers`, and `min_distinct >= 2`).
 The reference uses `researchfactory.hep_evaluator_reference.v1` with a numeric
 `values` mapping. Compute the declared numerical values with executable scientific
 analysis over the actual public inputs. Keep the script inside the evaluator
@@ -149,13 +154,18 @@ is a fraction of the entire score. For example, 0.20 earns 20 points out of
 ```
 
 Use `numeric:<name>` for each numerical check in `schema.json` exactly once.
-Use `required_output:<path>` only when file presence and readability deserve
-points. Use `judge` for checks needing scientific reading, with `output` set
-to one required Solver file. For observable process evidence, use
-`"evidence": "trace"` on a Judge item. Leave `output` off for a trace-only item,
-or name a required file when both sources are necessary. Ask for the behavior
-in the public task so the Solver has a fair opportunity to provide evidence. Give
-separate items to separate fit parameters, uncertainty calculations or plot
+Deterministic checks in `consistency_checks` and `distinct_value_checks` may
+likewise be referenced as `consistency:<name>` or `distinct:<name>` at most
+once. Use `required_output:<path>` only when file presence and readability
+deserve points. Use `judge` for checks needing scientific reading, with `output`
+set to one required Solver file. Mark decisive physical conclusions, core
+equations, or key gatekeeping checks with `"critical": true` so failing a
+core scientific requirement blocks task acceptance and caps the score. For
+observable process evidence, use `"evidence": "trace"` on a Judge item. Leave
+`output` off for a trace-only item, or name a required file when both sources
+are necessary. Ask for the required deliverable in the public task without
+giving away step-by-step instructions or the exact conclusion being scored.
+Give separate items to separate fit parameters, uncertainty calculations or plot
 properties as relevant. Avoid duplicate credit for results from the same check.
 Use scientific quantities and explicit evidence in criteria. Keep reference
 answers in the evaluator and leave `package_contract.json` in place.
@@ -164,18 +174,19 @@ An item has at most one `capability`, while a task can assess multiple:
 
 | ID | Observable evidence |
 | --- | --- |
-| `knowledge_understanding` | Interprets relevant literature, definitions, figures, or data conventions. |
-| `task_planning` | Identifies needed inputs, orders steps, and proposes checks before analysis. |
-| `hypothesis_generation` | States a testable prediction and how observations could weaken it, before testing. |
+| `knowledge_understanding` | Applies relevant literature, physical definitions, figures, or data conventions to make a consequential prerequisite decision for the task. |
+| `task_planning` | Before starting analysis, identifies needed inputs, orders task-specific analytical steps, and defines concrete validation checks (not merely repeating prompt steps). |
+| `hypothesis_generation` | States a testable prediction and concrete falsifying observations before running the test. |
 | `analysis_design` | Chooses and justifies a method or control, and tests the consequence when appropriate. |
-| `tool_use` | Correctly runs a scientific tool, inspects its result, or reproduces a check. |
+| `tool_use` | Substantively executes scientific computation/fitting tools, inspects convergence/residuals or reproduces an independent verification check (never mere file-parsing or JSON-key presence). |
 | `model_invocation` | Selects, configures, and actually applies a relevant model, then interprets its output. |
-| `physical_consistency` | Applies units, physical assumptions, uncertainty limits, or independent consistency checks. |
+| `physical_consistency` | Applies units, physical assumptions, uncertainty limits, mathematical self-consistency, or independent consistency checks. |
 | `data_analysis` | Produces correct transformations, measurements, comparisons, or visualizations from real data. |
 
-Tag substantive evidence. Leave routine file-presence items untagged. For
-trace criteria, identify which statement or tool action must happen before
-which result. Require scientific adequacy, not a count of attempts or mentions.
+Tag substantive evidence. Leave routine file-presence, JSON-syntax, and
+library-import items untagged. For trace criteria, identify which statement or
+tool action must happen before which result. Require scientific adequacy, not a
+count of attempts or mentions.
 
 ## Validation before completion
 
@@ -185,6 +196,9 @@ Run this command with the native Shell tool after building or repairing:
 python -m researchfactory.taskgen.tasks.researchclawbench.validate_package --task-root task
 ```
 
-Read the errors, fix the actual package, and rerun this command before exiting.
-It checks the same contract as the host runner. A missing input or unresolved
-scientific issue must be reported; do not fabricate data to make validation pass.
+Read every error reported by the validator or reference scripts, repair the
+actual package, and iterate until this command exits with status 0 (`"valid": true`).
+Treat fixable script, schema, or contract failures as rework items rather than
+reasons to abort; report failure only when a required source input is genuinely
+missing or an unresolvable scientific contradiction prevents a valid task. Never
+fabricate data to make validation pass.

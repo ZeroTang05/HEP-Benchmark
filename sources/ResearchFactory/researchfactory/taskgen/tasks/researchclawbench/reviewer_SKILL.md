@@ -8,6 +8,18 @@ Review the staged `task/` package in the current workspace. Read the package
 contract first. Use only the real files in the workspace and the tools of the
 selected Agent Runtime. Base findings and repairs on traceable evidence.
 
+If `review_precheck.json` or `review_triage.json` is present at the workspace root,
+read them first:
+- Reuse already verified deterministic facts in `review_precheck.json` (such as CSV
+  SHA-256 verification and cache matches) instead of repeating boilerplate checks.
+- Focus your deep verification and repairs directly on the concrete `hard_issues`,
+  `advisory_flags`, and `escalation_reasons` flagged upstream while still confirming
+  the scientific validity of the package.
+- Do **not** rewrite already clear, unambiguous public prose or `required_outputs`
+  description strings purely for stylistic preference. If no substantive scientific,
+  boundary, or scoring defect exists, record `status: "accepted"` without making
+  cosmetic edits.
+
 ## 1. Verify the sources and the public inputs
 
 Confirm the paper identity and trace each measurement to its official source.
@@ -18,7 +30,18 @@ Check the availability of correlations and identify any approximation used
 when the source gives only separate uncertainties.
 
 Read `task_info.json`, `data/`, and `related_work/` as the Solver's complete
-input. Check that they support independent work under the stated constraints.
+input. Check that they support independent end-to-end work under the stated
+constraints without leaking procedural walkthroughs or scored conclusions:
+- Flag and strip numbered step-by-step coding recipes, prescribed libraries
+  (such as `pandas`/`csv`), exact post-filter row counts, explicit algebraic
+  error-combination formulas, and pre-stated statistical caveats that the
+  rubric evaluates, while preserving necessary experimental conventions
+  (model definition, nominal range, unrecorded correlated-error footnotes) and
+  the output contract.
+- Check granularity alignment: every distinction required by the rubric (for
+  example, experiment-by-experiment ranges) must be genuinely supported by the
+  public context or `related_work/`; repair mismatched rubric or context so a
+  Solver cannot score full marks by copying one pooled value across fields.
 Inspect the related PDFs and their stated uses in `related_work/references.json`.
 Keep the target paper, reference values, and evaluator private. Check that the
 public context and supporting material leave the assessed choice or result open.
@@ -81,10 +104,21 @@ For a v3 checklist, assign each capability label from the scientific behavior
 that its scoring item actually assesses. Correct mislabeled items and record
 the item IDs, original and corrected labels, and supporting reasons in
 `capability_evidence`. Verify that each resulting capability has a genuine
-opportunity in the public question and a supporting output or trace. Check the
-timing of a plan or prediction when the criterion requires it to precede a calculation.
-Use the trace to verify execution when the task assesses use of a tool or
-model. For open decisions, check that the reference describes the relevant
+opportunity in the public question and a supporting output or trace:
+- Reject trivial `tool_use` items (such as checking JSON key presence or
+  confirming a CSV library import); replace them with substantive execution,
+  convergence/residual diagnostics, or independent cross-check criteria.
+- Check that `knowledge_understanding` items test a prerequisite physical or
+  experimental-convention decision connected to the main task rather than
+  disconnected trivia.
+- Check that decisive physical conclusions and core equations carry meaningful
+  weight and `"critical": true` gating, and move checkable cross-field
+  consistency or non-duplicate rules into `schema.json` (`consistency_checks`
+  / `distinct_value_checks`) when applicable.
+- Check the timing of a plan or prediction when the criterion requires it to
+  precede a calculation, and verify that `task_planning` evaluates genuine
+  task-specific planning rather than echoing prompt steps.
+For open decisions, check that the reference describes the relevant
 physical constraints and credits justified alternative hypotheses or methods.
 When a v2 task supports substantive capability scoring, an upgrade to v3 is
 allowed if it preserves the scientific objective and decisive reference checks.
@@ -95,9 +129,12 @@ the scientific objective, named decision checks, and numeric reference values
 for a wording-only repair. If the quantity or method itself is unsupported,
 repair it only when the available evidence and package contract support the
 change within the original objective. Otherwise record the failed check.
-After any repair, rerun the package validation and record what changed and
-what evidence supports it. Package validation and scientific review are both
-required.
+After any repair, rerun the reference scripts and package validation. Whenever
+any script or validator reports an error, diagnose and fix the underlying issue
+and rerun until validation passes with zero errors; treat fixable script or
+contract errors as rework rather than grounds to mark the task `failed`. Record
+what changed and what evidence supports it. Package validation and scientific
+review are both required.
 
 ## 4. Write the scientific review report
 

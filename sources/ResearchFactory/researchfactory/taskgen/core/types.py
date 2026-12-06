@@ -476,13 +476,21 @@ class ReviewType(ABC):
     """Task-specific adapter for independent package review and repair."""
 
     name: str = ""
+    supports_progressive_triage: bool = False
 
     def require_agent(self, agent_name: str) -> None:
         """Reject agent backends that this task type does not support."""
         _ = agent_name
 
-    def fingerprint_material(self, skill_path: Path | None = None) -> Any:
+    def fingerprint_material(
+        self,
+        skill_path: Path | None = None,
+        *,
+        triage_skill_path: Path | None = None,
+        triage_enabled: bool = False,
+    ) -> Any:
         """Return adapter-owned material that invalidates resume state."""
+        _ = triage_skill_path, triage_enabled
         return str(skill_path or "")
 
     def fingerprint_material_for_source(
@@ -490,10 +498,17 @@ class ReviewType(ABC):
         source_workspace: Path,
         source_meta: dict[str, Any],
         skill_path: Path | None = None,
+        *,
+        triage_skill_path: Path | None = None,
+        triage_enabled: bool = False,
     ) -> Any:
         """Return source-aware material for task families with phase policies."""
         _ = source_workspace, source_meta
-        return self.fingerprint_material(skill_path)
+        return self.fingerprint_material(
+            skill_path,
+            triage_skill_path=triage_skill_path,
+            triage_enabled=triage_enabled,
+        )
 
     @abstractmethod
     def workspace_name(

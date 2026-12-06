@@ -99,6 +99,8 @@ def read_series(
                 not isinstance(check, str) or not check.strip() for check in checks
             ) or len(checks) != len(set(checks)):
                 raise ValueError(f"第 {order} 题的 decision_checks 必须列出不重复的检查名称")
+            if any(check.startswith("numeric:") for check in checks):
+                raise ValueError(f"第 {order} 题的 decision_checks 数值检查须写裸名称，不要加 'numeric:' 前缀")
             if row.get("decision_output") in checks:
                 raise ValueError(f"第 {order} 题的 decision_output 须描述答题者的实际交付物")
         if capability_series or "capabilities" in row:
@@ -168,6 +170,8 @@ def validate_series_task(
     if capabilities and not set(capabilities).issubset(rubric_capabilities(rubric.get("groups", [])) if tagged else []):
         errors.append("题包评分小项须覆盖清单中承诺的能力")
     decision_names = Counter(check["name"] for check in checks)
+    decision_names.update(f"consistency:{check['name']}" for check in schema.get("consistency_checks", []))
+    decision_names.update(f"distinct:{check['name']}" for check in schema.get("distinct_value_checks", []))
     if tagged:
         decision_names.update(
             f"judge:{item['id']}" for group in rubric["groups"] for item in group["items"]

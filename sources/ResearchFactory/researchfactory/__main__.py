@@ -19,6 +19,12 @@ def _build_parser() -> argparse.ArgumentParser:
     task.add_argument("--task-type", choices=("researchclawbench",))
     task.add_argument("--agent", choices=("deepseek_harness",))
     task.add_argument("--model")
+    task.add_argument("--reasoning-effort", help="覆盖当前阶段的 reasoning_effort")
+    task.add_argument("--triage-model", help="审核阶段第 1 层初筛模型；留空则直接单阶段深审")
+    task.add_argument("--triage-effort", help="审核阶段第 1 层初筛 reasoning_effort")
+    task.add_argument("--triage-skill", help="审核阶段第 1 层初筛自定义 skill 路径")
+    task.add_argument("--triage-timeout", type=int, help="审核阶段第 1 层初筛单题超时秒数")
+    task.add_argument("--triage-max-turns", type=int, help="审核阶段第 1 层初筛最大轮次")
     task.add_argument("--jobs", type=int)
     task.add_argument("--pool")
     task.add_argument("--output-root")
@@ -104,6 +110,7 @@ def _hep_judge_command(args) -> int:
             timeout=args.timeout,
             dry_run=args.dry_run,
             solver_trace=observable_trace(args.solver_trace) if args.solver_trace else None,
+            solver_events_path=args.solver_trace if args.solver_trace else None,
         )
         print(json.dumps({
             "status": result.status,

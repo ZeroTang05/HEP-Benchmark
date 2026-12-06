@@ -30,6 +30,7 @@ ALLOWED_EVALUATOR_FILES = frozenset({
     "score.py",
 })
 ALLOWED_OUTPUT_FORMATS = frozenset({"json", "csv", "figure", "text"})
+ALLOWED_CONSISTENCY_OPS = frozenset({"diff", "sum", "ratio", "non_negative", "gt", "lt", "ge", "le"})
 MIN_FIGURE_PIXELS = 128
 
 
@@ -183,6 +184,57 @@ class HepEvaluatorContract:
             if not isinstance(tolerance, (int, float)) or tolerance < 0:
                 result.error("hep_evaluator_tolerance", f"numeric_checks[{index}].abs_tolerance must be non-negative")
 
+        consistency_checks = schema.get("consistency_checks", [])
+        if not isinstance(consistency_checks, list):
+            result.error("hep_evaluator_consistency_checks", "consistency_checks must be a list")
+        else:
+            for index, check in enumerate(consistency_checks):
+                if not isinstance(check, dict):
+                    result.error("hep_evaluator_consistency_item", f"consistency_checks[{index}] must be an object")
+                    continue
+                for key in ("name", "output", "op", "lhs"):
+                    if not str(check.get(key) or "").strip():
+                        result.error("hep_evaluator_consistency_item", f"consistency_checks[{index}].{key} is required")
+                if normalize_output_path(check.get("output")) is None:
+                    result.error("hep_evaluator_consistency_output", f"consistency_checks[{index}].output is invalid")
+                op = check.get("op")
+                if op not in ALLOWED_CONSISTENCY_OPS:
+                    result.error("hep_evaluator_consistency_op", f"consistency_checks[{index}].op is unsupported")
+                    continue
+                if op in {"diff", "sum", "ratio"}:
+                    for key in ("a", "b"):
+                        if not str(check.get(key) or "").strip():
+                            result.error("hep_evaluator_consistency_item", f"consistency_checks[{index}].{key} is required")
+                    tol = check.get("abs_tolerance", 1e-6)
+                    if not isinstance(tol, (int, float)) or isinstance(tol, bool) or tol < 0:
+                        result.error("hep_evaluator_consistency_tolerance", f"consistency_checks[{index}].abs_tolerance must be non-negative")
+                elif op in {"gt", "lt", "ge", "le"}:
+                    has_rhs = bool(str(check.get("rhs") or "").strip())
+                    has_val = isinstance(check.get("value"), (int, float)) and not isinstance(check.get("value"), bool)
+                    if not (has_rhs or has_val):
+                        result.error("hep_evaluator_consistency_item", f"consistency_checks[{index}] requires rhs or numeric value")
+
+        distinct_checks = schema.get("distinct_value_checks", [])
+        if not isinstance(distinct_checks, list):
+            result.error("hep_evaluator_distinct_checks", "distinct_value_checks must be a list")
+        else:
+            for index, check in enumerate(distinct_checks):
+                if not isinstance(check, dict):
+                    result.error("hep_evaluator_distinct_item", f"distinct_value_checks[{index}] must be an object")
+                    continue
+                for key in ("name", "output"):
+                    if not str(check.get(key) or "").strip():
+                        result.error("hep_evaluator_distinct_item", f"distinct_value_checks[{index}].{key} is required")
+                if normalize_output_path(check.get("output")) is None:
+                    result.error("hep_evaluator_distinct_output", f"distinct_value_checks[{index}].output is invalid")
+                pointers = check.get("json_pointers")
+                if not isinstance(pointers, list) or len(pointers) < 2 or any(not str(p or "").strip() for p in pointers):
+                    result.error("hep_evaluator_distinct_pointers", f"distinct_value_checks[{index}].json_pointers must list at least 2 pointers")
+                    continue
+                min_distinct = check.get("min_distinct", 2)
+                if type(min_distinct) is not int or min_distinct < 2 or min_distinct > len(pointers):
+                    result.error("hep_evaluator_distinct_min", f"distinct_value_checks[{index}].min_distinct must be between 2 and len(json_pointers)")
+
     def load_spec(self, root: Path) -> tuple[dict[str, Any], dict[str, Any]]:
         """读取并验证隐藏评分规格，规格错误直接抛出。"""
         validation = self.validate(root)
@@ -287,6 +339,97 @@ class HepEvaluatorContract:
                     f"actual={actual}, expected={expected}, abs_error={difference:g}, tolerance={tolerance:g}",
                 )
             )
+
+        def _load_json_output(relative: str) -> tuple[Any | None, str | None]:
+            output_path = solver_root / relative
+            if relative not in output_paths:
+                return None, f"check references undeclared output: {relative}"
+            val = parsed_json.get(output_path)
+            if val is None and output_path.is_file() and output_paths[relative]["format"] == "json":
+                try:
+                    val = json.loads(output_path.read_text(encoding="utf-8"))
+                    parsed_json[output_path] = val
+                except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+                    return None, f"cannot read JSON output: {exc}"
+            if val is None:
+                return None, f"missing or unreadable JSON output: {relative}"
+            return val, None
+
+        for spec in schema.get("consistency_checks", []):
+            name = f"consistency:{spec['name']}"
+            relative = normalize_output_path(spec["output"])
+            assert relative is not None
+            doc, err = _load_json_output(relative)
+            if err is not None:
+                checks.append(HepCheckResult(name, False, err))
+                continue
+            lhs = _json_pointer(doc, str(spec["lhs"]))
+            if not isinstance(lhs, (int, float)) or isinstance(lhs, bool) or not math.isfinite(float(lhs)):
+                checks.append(HepCheckResult(name, False, f"lhs {spec['lhs']} is not a finite number"))
+                continue
+            lhs_f = float(lhs)
+            op = spec["op"]
+            if op == "non_negative":
+                passed = lhs_f >= 0.0
+                checks.append(HepCheckResult(name, passed, f"lhs={lhs_f}, expected >= 0"))
+            elif op in {"diff", "sum", "ratio"}:
+                a = _json_pointer(doc, str(spec["a"]))
+                b = _json_pointer(doc, str(spec["b"]))
+                if (not isinstance(a, (int, float)) or isinstance(a, bool) or not math.isfinite(float(a))
+                        or not isinstance(b, (int, float)) or isinstance(b, bool) or not math.isfinite(float(b))):
+                    checks.append(HepCheckResult(name, False, "operands a or b are not finite numbers"))
+                    continue
+                af, bf = float(a), float(b)
+                if op == "ratio" and bf == 0.0:
+                    checks.append(HepCheckResult(name, False, "division by zero in consistency ratio check"))
+                    continue
+                expected_val = af - bf if op == "diff" else (af + bf if op == "sum" else af / bf)
+                tol = float(spec.get("abs_tolerance", 1e-6))
+                diff_val = abs(lhs_f - expected_val)
+                checks.append(HepCheckResult(
+                    name,
+                    diff_val <= tol,
+                    f"lhs={lhs_f}, expected({op})={expected_val}, abs_error={diff_val:g}, tolerance={tol:g}",
+                ))
+            else:
+                rhs = _json_pointer(doc, str(spec["rhs"])) if spec.get("rhs") else spec.get("value")
+                if not isinstance(rhs, (int, float)) or isinstance(rhs, bool) or not math.isfinite(float(rhs)):
+                    checks.append(HepCheckResult(name, False, "comparison target is not a finite number"))
+                    continue
+                rhs_f = float(rhs)
+                passed = (
+                    lhs_f > rhs_f if op == "gt" else
+                    lhs_f < rhs_f if op == "lt" else
+                    lhs_f >= rhs_f if op == "ge" else
+                    lhs_f <= rhs_f
+                )
+                checks.append(HepCheckResult(name, passed, f"lhs={lhs_f} {op} rhs={rhs_f}"))
+
+        for spec in schema.get("distinct_value_checks", []):
+            name = f"distinct:{spec['name']}"
+            relative = normalize_output_path(spec["output"])
+            assert relative is not None
+            doc, err = _load_json_output(relative)
+            if err is not None:
+                checks.append(HepCheckResult(name, False, err))
+                continue
+            normalized_values: set[str] = set()
+            missing_ptrs: list[str] = []
+            for ptr in spec["json_pointers"]:
+                val = _json_pointer(doc, str(ptr))
+                if val is None or (isinstance(val, str) and not val.strip()):
+                    missing_ptrs.append(str(ptr))
+                else:
+                    norm = " ".join(val.strip().casefold().split()) if isinstance(val, str) else json.dumps(val, sort_keys=True)
+                    normalized_values.add(norm)
+            min_distinct = int(spec.get("min_distinct", 2))
+            passed = not missing_ptrs and len(normalized_values) >= min_distinct
+            detail = (
+                f"missing fields: {', '.join(missing_ptrs)}"
+                if missing_ptrs else
+                f"distinct={len(normalized_values)}, required>={min_distinct}"
+            )
+            checks.append(HepCheckResult(name, passed, detail))
 
         if rubric_enabled(task_root):
             groups = validate_rubric(json.loads(rubric_path(task_root).read_text(encoding="utf-8")), schema)

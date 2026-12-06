@@ -7,15 +7,18 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from researchfactory.taskgen.tasks.researchclawbench.contract import CONTRACT
-from researchfactory.taskgen.tasks.researchclawbench.hep_rubric import capability_scores, scored_groups
+from researchfactory.taskgen.tasks.researchclawbench.hep_rubric import capability_scores, critical_failures, scored_groups
+from researchfactory.taskgen.tasks.researchclawbench.hep_trace_metrics import compute_tool_call_metrics
 from researchfactory.taskgen.core.registry import get_agent
 from researchfactory.taskgen.core.types import AgentResult, TaskGenJob
+from researchfactory.utils.storage import atomic_write_json
 
 
 HEP_JUDGEMENT_SCHEMA = "researchfactory.hep_judgement.v2"
@@ -25,6 +28,25 @@ SOLVER_TRACE_NAME = "solver_trace.jsonl"
 ASSESSMENTS = frozenset({"pass", "concern", "fail"})
 SCIENTIFIC_ASSESSMENTS = frozenset({"accepted", "needs_review", "rejected"})
 REQUIRED_DIMENSIONS = ("method", "uncertainty", "interpretation")
+CRITICAL_FAILURE_SCORE_CAP = 0.5
+HIGH_SCORE_AUDIT_THRESHOLD = 0.8
+_CONTRADICTORY_PASS_RE = re.compile(
+    r"\b(?:"
+    r"inconsistent\s+by|"
+    r"self-contradict(?:s|ed|ing|ion)?|"
+    r"contradict(?:s|ed|ing)?\s+(?:its\s+own|the\s+(?:stated|reported|same|primary|submitted|report'?s)\s+(?:equation|formula|index|evidence|conclusion|test|result))|"
+    r"wrong\s+polarity|"
+    r"opposite\s+polarity|"
+    r"reversed\s+(?:conclusion|direction|sign|polarity)|"
+    r"factor\s+(?:of\s+)?2\s+(?:discrepancy|error|inconsisten)|"
+    r"discrepancy\s+between\s+the\s+two|"
+    r"notation\s+error\s+exists|"
+    r"cannot\s+distinguish\s+individual|"
+    r"copied\s+the\s+same|"
+    r"identical\s+range\s+for\s+all"
+    r")\b",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -128,15 +150,28 @@ def build_judge_prompt(*, task_id: str, input_data: HepJudgeInput) -> str:
     rubric_instruction = ""
     if manual:
         criteria = [
-            {key: item[key] for key in ("id", "criterion", "weight", "output", "capability", "evidence") if key in item}
+            {key: item[key] for key in ("id", "criterion", "weight", "output", "capability", "evidence", "critical") if key in item}
             for item in manual
         ]
         rubric_instruction = f"""
 ## Score the declared scientific criteria
 
 Return one verdict for each of the listed criteria. Inspect its assigned output and
-analysis code as needed. Set `passed` to true only when the evidence satisfies the
-criterion. In each `reason`, cite the specific evidence or describe what is missing.
+analysis code as needed. Before setting `passed`, check for substantive defects in the
+submitted deliverables:
+- mathematical self-contradictions or wrong coefficients between written equations (even if
+  auxiliary code happens to implement a consistent version),
+- conclusions whose direction, sign, or statistical polarity contradicts the data or test,
+- copy-pasted or identical placeholder ranges across distinct items that the criterion
+  requires to be differentiated,
+- missing or fabricated evidence.
+
+Enforce strict verdict-reason consistency: if your `reason` identifies any substantive
+mathematical, logical, or evidential defect on a criterion, you MUST set `passed` to
+`false`. Never note a factor-of-2 equation contradiction, reversed conclusion, or
+placeholder copy in `reason` while still setting `passed` to `true`.
+When a criterion has `"critical": true`, it is a core scientific gate; failing it prevents
+the submission from passing overall.
 
 {json.dumps(criteria, ensure_ascii=False, indent=2)}
 """
@@ -199,6 +234,10 @@ inapplicable. Such dimensions do not earn rubric points by themselves.
 ## Assign the final score and scientific assessment
 
 Write `rubric_score` as a JSON number from 0 to 1. {score_instruction}
+Keep `dimensions`, `rubric_results`, and `scientific_assessment` strictly consistent:
+if the submission contains a mathematical self-contradiction, reversed physical conclusion,
+or failed critical criterion, the affected dimension cannot be `pass` and
+`scientific_assessment` cannot be `accepted`.
 Give a score for every completed assessment. If an issue needs human review, set
 `scientific_assessment` to `needs_review`, explain the issue in `reason`, and still
 score the submission based on the available evidence.
@@ -224,11 +263,53 @@ def _read_json(path: Path) -> dict[str, Any]:
     return value
 
 
+def audit_judgement(result: dict[str, Any]) -> dict[str, Any]:
+    """确定性检查评审判词、状态与得分之间的自洽性，识别宽严偏差。"""
+    flags: list[dict[str, Any]] = []
+    critical_failed = result.get("critical_failed") or []
+    if critical_failed:
+        flags.append({
+            "code": "critical_item_failed",
+            "detail": f"critical rubric items failed: {', '.join(critical_failed)}",
+        })
+    assessment = result.get("scientific_assessment")
+    score = float(result.get("rubric_score", 0.0))
+    if assessment != "accepted" and score >= HIGH_SCORE_AUDIT_THRESHOLD:
+        flags.append({
+            "code": "high_score_non_accepted",
+            "detail": f"scientific_assessment={assessment} but rubric_score={score:.4f} >= {HIGH_SCORE_AUDIT_THRESHOLD}",
+        })
+    failed_dims = [
+        d["name"] for d in result.get("dimensions", [])
+        if isinstance(d, dict) and d.get("assessment") == "fail"
+    ]
+    if assessment == "accepted" and failed_dims:
+        flags.append({
+            "code": "accepted_with_failed_dimension",
+            "detail": f"scientific_assessment=accepted despite failed dimensions: {', '.join(failed_dims)}",
+        })
+    for verdict in result.get("rubric_results", []):
+        if isinstance(verdict, dict) and verdict.get("passed") is True:
+            match = _CONTRADICTORY_PASS_RE.search(str(verdict.get("reason", "")))
+            if match is not None:
+                flags.append({
+                    "code": "contradictory_pass_verdict",
+                    "item_id": verdict.get("id"),
+                    "matched_phrase": match.group(0),
+                    "detail": f"item {verdict.get('id')} marked passed=true despite defect phrase {match.group(0)!r}",
+                })
+    return {
+        "needs_secondary_review": bool(flags),
+        "flags": flags,
+    }
+
+
 def validate_judgement(
     result_path: Path,
     deterministic: dict[str, Any],
     *,
     solver_trace: list[dict[str, Any]] | None = None,
+    solver_events_path: Path | None = None,
 ) -> dict[str, Any]:
     """校验评审输出，并按评分清单汇总最终分数。"""
     result = _read_json(result_path)
@@ -326,12 +407,22 @@ def validate_judgement(
                 item["reason"] = evidence[item["id"]]
                 if item["id"] in event_refs:
                     item["event_refs"] = event_refs[item["id"]]
-        # 已通过校验的逐项结果决定正式分数，避免模型的加总偏差。
-        result["rubric_score"] = min(1.0, math.fsum(group["earned"] for group in breakdown))
+        # 已通过校验的逐项结果决定正式分数，避免模型的加总偏差；核心门控项失败时封顶得分。
+        raw_score = min(1.0, math.fsum(group["earned"] for group in breakdown))
+        failed_critical = critical_failures(breakdown)
+        if failed_critical:
+            result["raw_rubric_score"] = raw_score
+            result["critical_failed"] = failed_critical
+            result["rubric_score"] = min(raw_score, CRITICAL_FAILURE_SCORE_CAP)
+        else:
+            result["rubric_score"] = raw_score
         result["rubric_groups"] = breakdown
         scores = capability_scores(breakdown)
         if scores:
             result["capability_scores"] = scores
+    result["consistency_audit"] = audit_judgement(result)
+    if solver_events_path is not None:
+        result["tool_call_metrics"] = compute_tool_call_metrics(solver_events_path)
     return result
 
 
@@ -347,6 +438,7 @@ def run_hep_judge(
     timeout: int = 900,
     dry_run: bool = False,
     solver_trace: list[dict[str, Any]] | None = None,
+    solver_events_path: Path | None = None,
 ) -> AgentResult:
     """用指定 Agent 运行 HEP Judge；默认使用 DeepSeek Harness。"""
     staged = stage_judge_workspace(
@@ -372,5 +464,14 @@ def run_hep_judge(
     )
     result = get_agent(agent_name).generate(job)
     if result.ok and not dry_run:
-        result.meta["judgement"] = validate_judgement(staged.result_path, deterministic, solver_trace=solver_trace)
+        judgement = validate_judgement(
+            staged.result_path,
+            deterministic,
+            solver_trace=solver_trace,
+            solver_events_path=solver_events_path,
+        )
+        result.meta["judgement"] = judgement
+        if "tool_call_metrics" in judgement:
+            atomic_write_json(workspace / "tool_call_metrics.json", judgement["tool_call_metrics"])
+            result.meta["tool_call_metrics"] = judgement["tool_call_metrics"]
     return result

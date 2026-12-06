@@ -74,11 +74,25 @@ Use the batch coverage focus to prioritize a suitable candidate where possible.
 For a focus such as hypothesis generation or analysis design, prefer a task
 that actually leaves the relevant scientific choice open when the material
 supports it. An explicitly prescribed calculation can still test understanding,
-execution, and physical consistency. Assign the eight capability IDs from
-`hep_protocol.md` after identifying the choices and their observable evidence.
-One task may assess multiple capabilities. Comparing published model
-predictions gives evidence of scientific interpretation. Model invocation
-requires the question to ask for running or applying a model with usable inputs.
+execution, and physical consistency, provided the public prompt states only the
+experimental conventions and leaves the procedure and scientific interpretation
+to the Solver.
+
+Integrate capabilities across the full research arc instead of isolating them:
+- Embed `knowledge_understanding` as a consequential prerequisite inside
+  planning, hypothesis, measurement, and comparison tasks (for example,
+  requiring the Solver to justify the applicable energy/rigidity regime,
+  physical mechanism, or systematic-error convention from prior literature or
+  data metadata before modeling) rather than creating disconnected background QA.
+- Pair quantitative `data_analysis` or modeling tasks with substantive
+  `tool_use` evidence (executing scientific fitting/statistical routines,
+  verifying convergence, inspecting residuals, or cross-checking results)
+  instead of trivial formatting or library-import checks.
+- Assign the eight capability IDs from `hep_protocol.md` after identifying the
+  choices and their observable evidence. One task may assess multiple
+  capabilities. Comparing published model predictions gives evidence of
+  scientific interpretation. Model invocation requires the question to ask for
+  running or applying a model with usable inputs.
 
 Select a set of substantive and distinct decisions, usually two to four if
 supported. Group variants that change only an isotope, period, interval, or
@@ -94,9 +108,12 @@ essential reasoning, evidence, and constraints that make a response valid.
 Credit different justified hypotheses or methods that satisfy those conditions.
 A testable hypothesis remains acceptable even if the paper's later result
 disfavored it. Require the author's particular procedure only for an explicit,
-sufficiently constrained reconstruction task. For a quantitative task, name
-the result that decides the question and use released measurements, units,
-scope, uncertainty assumptions, and a justified numerical tolerance.
+sufficiently constrained reconstruction task, and ensure the granularity of the
+public context matches every distinction the scoring criteria require (never
+score experiment-by-experiment differentiation when the public materials supply
+only a single pooled range). For a quantitative task, name the result that
+decides the question and use released measurements, units, scope, uncertainty
+assumptions, and a justified numerical tolerance.
 
 Check the physical constraints relevant to the selected decision:
 
@@ -131,17 +148,23 @@ Write private `task_series.json` in the workspace root. Each task has:
 
 | Field | What the builder needs |
 | --- | --- |
-| `id`, `stage` | Unique lowercase ID using letters, digits and hyphens, and the task's primary scientific role. |
+| `id`, `stage` | Unique lowercase ID matching `[a-z0-9][a-z0-9-]{0,47}` (at most **48 characters**, letters/digits/hyphens only, no underscores), and the task's primary scientific role. Order `tasks` in non-decreasing stage order: `framing` -> `hypothesis` -> `design` -> `measurement` -> `comparison` -> `inference` -> `robustness`. |
 | `question` | The actual decision or question the Solver must address. |
 | `public_context` | The pre-decision facts, constraints, and materials to supply, with exact file/column names when data is needed. Summarize source passages without revealing the decision's outcome. |
 | `evidence` | Private source locators and the basis for judging the response, including the paper's route, essential criteria, or scientifically valid alternatives. |
 | `method` | Which choices stay open and which constraints are fixed, or the fixed recipe if execution is the task. |
 | `decision_output` | Describe the Solver's actual deliverable in words, including what it must show. |
-| `decision_checks` | Name the checks for that deliverable as bare numerical check names or `judge:<rubric-item-id>`. |
-| `capabilities` | The capability IDs backed by observable evidence in the task. |
+| `decision_checks` | Name the checks for that deliverable as **bare** numerical check names (never prefixed with `numeric:`), `consistency:<name>` / `distinct:<name>`, or `judge:<rubric-item-id>`. |
+| `capabilities` | The capability IDs backed by observable evidence in the task (non-empty, unique, from the 8 official capability IDs). |
 
 The manifest contains `tasks` and `omissions`. If a single task is selected,
 state why only that candidate supports an independent, assessable question in
-`single_task_reason`. Finalize the manifest before calling `build_task_series`
-and finish when it returns. The tool delegates package preparation, prior-work
-search, and task validation. Keep the staged template and cache unchanged.
+`single_task_reason`. Finalize the manifest before calling `build_task_series`.
+The tool delegates package preparation, prior-work search, and task validation.
+If `build_task_series` or any validation script reports an error (such as an
+invalid task ID, stage ordering, missing check, or a transient builder error),
+do **not** stop early: read the exact error, fix `task_series.json` (and remove
+any incomplete `tasks/` directory if re-delegating) or repair the failing child
+package, and re-run `build_task_series` until it returns `Submitted ...`. Never
+edit `task_series.json` after a successful submission, and keep the staged
+template `task/` and `_paper_cache/` unchanged.
