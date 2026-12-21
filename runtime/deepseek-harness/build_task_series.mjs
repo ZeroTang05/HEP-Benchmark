@@ -4,9 +4,10 @@ import { appendFile, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { defineTool } from "@deepseek-ai/dsh-tools";
+import { AgentToolRegistry } from "@deepseek-ai/dsh-tools/pipeline";
 
 export const name = "hep-build-task-series";
-export const inject = ["subagents", "tools"];
+export const inject = ["subagents", "tools", "agents"];
 
 const runFile = promisify(execFile);
 const validator = "researchfactory.taskgen.tasks.researchclawbench.validate_package";
@@ -36,12 +37,10 @@ async function buildOne({ ctx, workspace, parent, row, instructions, signal, log
     label: row.id,
     delivery: "caller",
     signal,
-    request: {
-      parent,
-      cwd: join(workspace, "tasks", row.id),
-      maxDepth: 1,
-      prompt: [{ type: "text", text: `${instructions}\n\nYour assigned plan entry:\n${JSON.stringify(row, null, 2)}` }],
-    },
+    parent,
+    cwd: join(workspace, "tasks", row.id),
+    maxDepth: 1,
+    prompt: [{ type: "text", text: `${instructions}\n\nYour assigned plan entry:\n${JSON.stringify(row, null, 2)}` }],
   });
   const record = { task_id: row.id, session_id: activation.childId, started_at: new Date().toISOString() };
   const stop = () => { void activation.dispose().catch(() => {}); };
@@ -65,7 +64,8 @@ async function buildOne({ ctx, workspace, parent, row, instructions, signal, log
 /** 主会话看到的工具；启动、等待和校验都由程序负责。 */
 export function apply(ctx) {
   const workspace = process.cwd();
-  ctx.tools.register(defineTool({
+  const registry = new AgentToolRegistry();
+  registry.register(defineTool({
     name: "build_task_series",
     description: "Read the finalized task_series.json, delegate each selected question to one fresh DSH subagent, wait for the builders and submit the validated task series. Takes no arguments.",
     parameters: {},
@@ -100,5 +100,12 @@ export function apply(ctx) {
       await validate(workspace, "--submit-series", signal);
       return `Submitted ${tasks.length} validated task packages: ${plan.map(row => row.id).join(", ")}`;
     },
-  }), { when: ({ agent }) => !agent.session.header.parentSession });
+  }));
+  ctx.tools.include(registry);
+  // 仅向无 parentSession 的顶层主会话开放委派工具，防止子会话递归委派。
+  const sync = (agent) => {
+    registry.set(agent, agent.session?.header?.parentSession ? [] : ["build_task_series"]);
+  };
+  for (const agent of ctx.agents.list()) sync(agent);
+  ctx.on("agent/created", ({ agent }) => { sync(agent); });
 }

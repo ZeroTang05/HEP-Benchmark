@@ -87,6 +87,7 @@ export function apply(ctx) {
     timeoutMs: 150000,
     output: { schema: { type: "string" }, render: (_args, value) => [{ type: "text", text: value }] },
     async execute(args, exec) {
+      if (!exec.agent) throw new Error("add_related_pdf requires an active agent context");
       const cwd = await ctx.workingDirectory.ensure(exec.agent, exec.signal);
       try {
         const { stdout } = await runFile(credential("RESEARCHFACTORY_PYTHON"), [
@@ -98,7 +99,7 @@ export function apply(ctx) {
         throw new Error(`Related PDF download failed: ${String(error.stderr || error.message).trim().split("\n").at(-1)}`);
       }
     },
-  }), { when: ({ agent }) => Boolean(agent) });
+  }));
   ctx.tools.register(defineTool({
     name: "read_pdf",
     description: "Parse a local PDF with MinerU (text, formulas, figures and tables). Reuses the shared content-addressed cache. Read existing _paper_cache first; only parse a missing source. Returns local Markdown, structured JSON and image paths for native read/read_image tools.",
