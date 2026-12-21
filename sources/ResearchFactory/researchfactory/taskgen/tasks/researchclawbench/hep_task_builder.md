@@ -39,7 +39,7 @@ environment.
 
 ## Private evaluation
 
-Use `evidence` to ground the v3 rubric in the paper. For open responses, write
+Use `evidence` to ground the v4 rubric (`researchfactory.hep_checklist.v4`) in the paper. For open responses, write
 the essential scientific criteria, the reasoning that would satisfy them, and
 any relevant limitations or acceptable alternatives. Require the author's
 specific choice when reconstructing that choice is the stated question.
@@ -52,11 +52,16 @@ non-negative chi-squared values or `delta_chi2 = chi2_single - chi2_two_region`)
 and non-duplicate field requirements into `schema.json` `consistency_checks`
 and `distinct_value_checks` whenever applicable.
 
-Give the promised capabilities substantive individual scoring criteria:
-- Mark core physical conclusions, decisive equations, or key scientific gates
-  with `"critical": true` and give them meaningful weight so a submission with
-  a reversed conclusion or mathematical self-contradiction cannot pass or score
-  high through peripheral items.
+Give the promised capabilities decoupled, atomic individual scoring criteria:
+- Keep every `"check": "judge"` scoring item strictly **atomic** (1 single observable point,
+  at most 95 words, never bundling multiple distinct sub-requirements into one binary item,
+  and never carrying `"critical"`). Total `rubric_score` is purely the additive sum of all
+  atomic item weights.
+- Define 1–5 top-level `critical_gates` (`category`: `"theory"`, `"steps"`, or `"method"`)
+  that check from the execution trace and final deliverables whether the Solver's **final
+  converged key theory, key steps, and key methodology** contain a fundamental error
+  (explicitly forgiving self-corrected exploratory tries); failed gates flag
+  `needs_manual_review` without capping or altering the score.
 - Use `"evidence": "trace"` when the evidence is an observable action or its
   timing, such as proposing a task-specific plan or prediction before running
   the relevant calculation or test.

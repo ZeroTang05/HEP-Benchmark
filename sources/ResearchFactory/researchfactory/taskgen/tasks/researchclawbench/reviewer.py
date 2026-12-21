@@ -17,7 +17,7 @@ from researchfactory.taskgen.tasks.researchclawbench.hep_review_precheck import 
     run_review_precheck,
 )
 from researchfactory.taskgen.tasks.researchclawbench.hep_rubric import (
-    CAPABILITY_SCHEMA, PACKAGE_METADATA, rubric_enabled, rubric_path,
+    CAPABILITY_SCHEMAS, PACKAGE_METADATA, rubric_enabled, rubric_path,
 )
 from researchfactory.utils.storage import atomic_write_json
 
@@ -468,7 +468,7 @@ class ResearchClawBenchReviewType(ReviewType):
         if leaks:
             return False, f"triage_hidden_key_leak:{leaks[0]}", bool(modified)
         capability_rubric = rubric_enabled(task_root) and rubric_path(task_root).is_file() and (
-            json.loads(rubric_path(task_root).read_text(encoding="utf-8")).get("schema_version") == CAPABILITY_SCHEMA
+            json.loads(rubric_path(task_root).read_text(encoding="utf-8")).get("schema_version") in CAPABILITY_SCHEMAS
         )
         try:
             sci = read_scientific_review(workspace, capability_rubric=capability_rubric)
@@ -508,7 +508,7 @@ class ResearchClawBenchReviewType(ReviewType):
         require_hep_package = source_task_root is not None and rubric_enabled(source_task_root)
         validation = CONTRACT.validate(task_root, require_hep_package=require_hep_package)
         capability_rubric = rubric_enabled(task_root) and rubric_path(task_root).is_file() and (
-            json.loads(rubric_path(task_root).read_text(encoding="utf-8")).get("schema_version") == CAPABILITY_SCHEMA
+            json.loads(rubric_path(task_root).read_text(encoding="utf-8")).get("schema_version") in CAPABILITY_SCHEMAS
         )
         scientific = read_scientific_review(task_root.parent, capability_rubric=capability_rubric)
         if require_hep_package and rubric_enabled(task_root):

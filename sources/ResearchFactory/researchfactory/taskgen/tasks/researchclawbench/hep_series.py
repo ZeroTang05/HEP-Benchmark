@@ -12,7 +12,7 @@ from researchfactory.recall.paper_assets import sha256_file
 from researchfactory.taskgen.tasks.researchclawbench.contract import CONTRACT, SOLVER_VISIBLE
 from researchfactory.taskgen.tasks.researchclawbench.hep_evaluator import CONTRACT as EVALUATOR
 from researchfactory.taskgen.tasks.researchclawbench.hep_rubric import (
-    CAPABILITIES, CAPABILITY_SCHEMA, rubric_enabled, rubric_path, rubric_capabilities,
+    CAPABILITIES, CAPABILITY_SCHEMAS, rubric_enabled, rubric_path, rubric_capabilities,
 )
 from researchfactory.taskgen.tasks.researchclawbench.reviewer import _hidden_key_leaks
 
@@ -49,7 +49,7 @@ def read_series(
     manifest = json.loads((workspace / MANIFEST).read_text(encoding="utf-8"))
     template = workspace / "task"
     capability_series = rubric_enabled(template) and (
-        json.loads(rubric_path(template).read_text(encoding="utf-8"))["schema_version"] == CAPABILITY_SCHEMA
+        json.loads(rubric_path(template).read_text(encoding="utf-8"))["schema_version"] in CAPABILITY_SCHEMAS
     )
     rows = manifest["tasks"]
     if not isinstance(rows, list) or not rows:
@@ -162,7 +162,7 @@ def validate_series_task(
     outputs = {entry["path"] for entry in schema["required_outputs"] if entry["format"] == "json"}
     checks = schema.get("numeric_checks", [])
     rubric = json.loads(rubric_path(root).read_text(encoding="utf-8")) if rubric_enabled(root) else {}
-    tagged = rubric.get("schema_version") == CAPABILITY_SCHEMA
+    tagged = rubric.get("schema_version") in CAPABILITY_SCHEMAS
     if (not checks and not tagged) or any(
         check["output"] not in outputs or check["reference"] not in reference["values"] for check in checks
     ):

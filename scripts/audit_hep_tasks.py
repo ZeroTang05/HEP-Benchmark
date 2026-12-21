@@ -45,9 +45,12 @@ def audit_task_package(task_dir: Path) -> dict[str, Any]:
     if _STAT_SPOILER_RE.search(task_text):
         flags.append("conclusion_or_stat_spoiler")
 
+    is_v4 = checklist.get("schema_version") == "researchfactory.hep_checklist.v4"
     caps: set[str] = set()
-    has_critical = False
+    has_critical = bool(checklist.get("critical_gates"))
     trivial_tool_items: list[str] = []
+    bundled_judge_items: list[str] = []
+    scored_critical_items: list[str] = []
     low_weight_conclusion_items: list[str] = []
     for group in checklist.get("groups", []):
         for item in group.get("items", []):
@@ -55,10 +58,16 @@ def audit_task_package(task_dir: Path) -> dict[str, Any]:
             if cap:
                 caps.add(cap)
             if item.get("critical") is True:
-                has_critical = True
-            if cap == "tool_use" and _TRIVIAL_TOOL_USE_RE.search(str(item.get("criterion", ""))):
+                if is_v4:
+                    scored_critical_items.append(item["id"])
+                else:
+                    has_critical = True
+            crit_text = str(item.get("criterion", ""))
+            if cap == "tool_use" and _TRIVIAL_TOOL_USE_RE.search(crit_text):
                 trivial_tool_items.append(item["id"])
-            if item.get("check") == "judge" and any(
+            if item.get("check") == "judge" and len(crit_text.split()) > 95:
+                bundled_judge_items.append(item["id"])
+            if not is_v4 and item.get("check") == "judge" and any(
                 k in item["id"].lower() for k in ("conclusion", "interpretation", "verdict")
             ) and float(item.get("weight", 0.0)) < 0.12:
                 low_weight_conclusion_items.append(item["id"])
@@ -67,6 +76,10 @@ def audit_task_package(task_dir: Path) -> dict[str, Any]:
         flags.append("data_analysis_missing_tool_use")
     if trivial_tool_items:
         flags.append("trivial_tool_use_criterion")
+    if bundled_judge_items:
+        flags.append("bundled_judge_criterion")
+    if scored_critical_items:
+        flags.append("scored_item_has_critical_flag")
     if "knowledge_understanding" not in caps:
         flags.append("missing_knowledge_understanding")
     if not has_critical:
@@ -78,11 +91,14 @@ def audit_task_package(task_dir: Path) -> dict[str, Any]:
 
     return {
         "task": task_dir.parent.name,
+        "schema_version": checklist.get("schema_version"),
         "difficulty": (task_info.get("hep_task") or {}).get("difficulty"),
         "primary_task_type": (task_info.get("hep_task") or {}).get("primary_task_type"),
         "capabilities": sorted(caps),
+        "critical_gate_count": len(checklist.get("critical_gates") or []),
         "flags": flags,
         "trivial_tool_items": trivial_tool_items,
+        "bundled_judge_items": bundled_judge_items,
         "low_weight_conclusion_items": low_weight_conclusion_items,
     }
 

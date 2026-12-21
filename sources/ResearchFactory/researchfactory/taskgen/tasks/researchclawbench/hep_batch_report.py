@@ -100,14 +100,17 @@ def collect_batch_report(
                 "deterministic_passed": evaluation.get("passed"),
                 "rubric_score": judge.get("rubric_score"),
                 "scientific_assessment": judge.get("scientific_assessment"),
+                "needs_manual_review": bool(judge.get("needs_manual_review", False)),
                 "fully_accepted": (
                     published
                     and evaluation.get("passed") is True
                     and judge.get("scientific_assessment") == "accepted"
-                    and not judge.get("critical_failed")
+                    and not judge.get("needs_manual_review", False)
+                    and not judge.get("critical_gate_failed")
                     and not (judge.get("consistency_audit") or {}).get("needs_secondary_review", False)
                 ),
-                **({"critical_failed": judge["critical_failed"]} if judge.get("critical_failed") else {}),
+                **({"critical_gate_failed": judge["critical_gate_failed"]} if judge.get("critical_gate_failed") else {}),
+                **({"manual_review_reasons": judge["manual_review_reasons"]} if judge.get("manual_review_reasons") else {}),
                 **({"consistency_audit": judge["consistency_audit"]} if isinstance(judge.get("consistency_audit"), dict) else {}),
                 **({"tool_call_metrics": judge["tool_call_metrics"]} if isinstance(judge.get("tool_call_metrics"), dict) else {}),
             })

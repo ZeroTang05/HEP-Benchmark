@@ -137,7 +137,7 @@ is a fraction of the entire score. For example, 0.20 earns 20 points out of
 
 ```json
 {
-  "schema_version": "researchfactory.hep_checklist.v3",
+  "schema_version": "researchfactory.hep_checklist.v4",
   "groups": [
     {"id": "results", "title": "Fit results", "weight": 0.75, "items": [
       {"id": "slope", "criterion": "Report the signed fitted slope within tolerance.",
@@ -149,6 +149,10 @@ is a fraction of the entire score. For example, 0.20 earns 20 points out of
       {"id": "limitations", "criterion": "Explain the effect of assuming independent bins.",
        "weight": 0.10, "check": "judge", "output": "report.md", "capability": "physical_consistency"}
     ]}
+  ],
+  "critical_gates": [
+    {"id": "gate_power_law_method", "category": "method", "output": "report.md",
+     "criterion": "In the final converged fitting code that produced the submitted slope, fit the log-rigidity linear model over the declared bins using total uncertainties rather than unweighted point differences. Ignore earlier exploratory tries that the solver self-corrected."}
   ]
 }
 ```
@@ -157,18 +161,25 @@ Use `numeric:<name>` for each numerical check in `schema.json` exactly once.
 Deterministic checks in `consistency_checks` and `distinct_value_checks` may
 likewise be referenced as `consistency:<name>` or `distinct:<name>` at most
 once. Use `required_output:<path>` only when file presence and readability
-deserve points. Use `judge` for checks needing scientific reading, with `output`
-set to one required Solver file. Mark decisive physical conclusions, core
-equations, or key gatekeeping checks with `"critical": true` so failing a
-core scientific requirement blocks task acceptance and caps the score. For
-observable process evidence, use `"evidence": "trace"` on a Judge item. Leave
-`output` off for a trace-only item, or name a required file when both sources
-are necessary. Ask for the required deliverable in the public task without
-giving away step-by-step instructions or the exact conclusion being scored.
-Give separate items to separate fit parameters, uncertainty calculations or plot
-properties as relevant. Avoid duplicate credit for results from the same check.
-Use scientific quantities and explicit evidence in criteria. Keep reference
-answers in the evaluator and leave `package_contract.json` in place.
+deserve points. Use `judge` for atomic checks needing scientific reading (1–2
+sentences, at most 95 words, testing **one single observable requirement** so
+the task's `rubric_score` is purely the additive sum of all atomic items), with
+`output` set to one required Solver file. Never place `"critical"` on scored
+`groups[].items[]`. Instead, declare 1–6 decoupled top-level `critical_gates`
+(`category` in `"theory"`, `"steps"`, or `"method"`) that inspect the Solver's
+**final converged theory, key analytical steps, and key methodology** from the
+execution trajectory and final deliverables (ignoring self-corrected earlier
+attempts); failing a critical gate flags `needs_manual_review` as an
+independent diagnostic indicator without capping or altering `rubric_score`. For
+observable prior-timing process evidence on a scored item, use `"evidence": "trace"`
+on a Judge item. Leave `output` off for a trace-only item, or name a required
+file when both sources are necessary. Ask for the required deliverable in the
+public task without giving away step-by-step instructions or the exact
+conclusion being scored. Give separate atomic items to separate fit parameters,
+equations, uncertainty limitations, or plot properties. Avoid duplicate credit
+for results from the same check. Use scientific quantities and explicit evidence
+in criteria. Keep reference answers in the evaluator and leave
+`package_contract.json` in place.
 
 An item has at most one `capability`, while a task can assess multiple:
 

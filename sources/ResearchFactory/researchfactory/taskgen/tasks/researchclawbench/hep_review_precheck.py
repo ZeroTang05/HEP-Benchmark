@@ -13,7 +13,9 @@ from typing import Any
 
 from researchfactory.taskgen.tasks.researchclawbench.contract import CONTRACT
 from researchfactory.taskgen.tasks.researchclawbench.hep_rubric import (
-    CAPABILITY_SCHEMA,
+    ATOMIC_GATE_SCHEMA,
+    CAPABILITY_SCHEMAS,
+    MAX_ATOMIC_JUDGE_WORDS,
     rubric_enabled,
     rubric_path,
 )
@@ -235,7 +237,9 @@ def _check_prompt_and_checklist(task_root: Path) -> tuple[list[dict[str, Any]], 
     cl = json.loads(cl_path.read_text(encoding="utf-8"))
     task_text = str(ti.get("task") or "")
     facts["task_text_chars"] = len(task_text)
-    facts["is_v3_rubric"] = rubric_enabled(task_root) and cl.get("schema_version") == CAPABILITY_SCHEMA
+    is_v4 = rubric_enabled(task_root) and cl.get("schema_version") == ATOMIC_GATE_SCHEMA
+    facts["is_v3_rubric"] = rubric_enabled(task_root) and cl.get("schema_version") in CAPABILITY_SCHEMAS
+    facts["is_v4_atomic_rubric"] = is_v4
 
     prompt_patterns = (
         ("procedural_step_list", _STEP_LIST_RE, "题面包含编号步骤列表，可能泄露求解流程。"),
@@ -249,7 +253,7 @@ def _check_prompt_and_checklist(task_root: Path) -> tuple[list[dict[str, Any]], 
             hard.append({"code": code, "location": "task_info.json", "message": msg})
 
     caps: set[str] = set()
-    has_critical = False
+    has_critical = bool(cl.get("critical_gates"))
     model_inv_items: list[str] = []
     for group in cl.get("groups", []):
         for item in group.get("items", []):
@@ -260,14 +264,27 @@ def _check_prompt_and_checklist(task_root: Path) -> tuple[list[dict[str, Any]], 
             if cap:
                 caps.add(cap)
             if item.get("critical") is True:
-                has_critical = True
+                if is_v4:
+                    hard.append({
+                        "code": "scored_item_has_critical_flag",
+                        "location": f"target_study/checklist.json#{iid}",
+                        "message": f"v4 计分小项 {iid} 不应携带 critical 属性，核心门控须移入顶层 critical_gates。",
+                    })
+                else:
+                    has_critical = True
             if cap == "tool_use" and _TRIVIAL_TOOL_USE_RE.search(crit):
                 hard.append({
                     "code": "trivial_tool_use_criterion",
                     "location": f"target_study/checklist.json#{iid}",
                     "message": f"tool_use 项 {iid} 疑似凑数检查（仅查 JSON 键或库解析）。",
                 })
-            if chk == "judge" and any(k in iid.lower() for k in ("conclusion", "interpretation", "verdict")):
+            if chk == "judge" and is_v4 and len(crit.split()) > MAX_ATOMIC_JUDGE_WORDS:
+                hard.append({
+                    "code": "bundled_judge_criterion",
+                    "location": f"target_study/checklist.json#{iid}",
+                    "message": f"v4 judge 小项 {iid} 词数过多（{len(crit.split())} > {MAX_ATOMIC_JUDGE_WORDS}），需解耦为独立原子小项。",
+                })
+            if not is_v4 and chk == "judge" and any(k in iid.lower() for k in ("conclusion", "interpretation", "verdict")):
                 if float(item.get("weight") or 0.0) < 0.12:
                     advisory.append({
                         "code": "low_weight_conclusion_item",
@@ -290,7 +307,7 @@ def _check_prompt_and_checklist(task_root: Path) -> tuple[list[dict[str, Any]], 
         hard.append({
             "code": "no_critical_gate",
             "location": "target_study/checklist.json",
-            "message": "评分清单缺少任何 critical: true 核心门控项。",
+            "message": "评分清单缺少核心门控（v4 需配置顶层 critical_gates）。",
         })
     if model_inv_items:
         advisory.append({

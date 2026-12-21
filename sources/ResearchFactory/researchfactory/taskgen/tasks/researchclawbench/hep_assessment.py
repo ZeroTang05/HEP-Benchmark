@@ -168,7 +168,11 @@ def run_assessment(
     record_phase(output_root, "score", name)
     evaluation = EVALUATOR.evaluate(task_root, Path(solver["artifacts"])).to_dict()
     events_path = Path(solver["events_path"])
-    solver_trace = observable_trace(events_path) if uses_trace(evaluation.get("rubric", [])) else None
+    solver_trace = (
+        observable_trace(events_path)
+        if uses_trace(evaluation.get("rubric", []), evaluation.get("critical_gates"))
+        else None
+    )
     score_root = output_root / "scores" / name
     score_path = score_root / "evaluation.json"
     atomic_write_json(score_path, evaluation)

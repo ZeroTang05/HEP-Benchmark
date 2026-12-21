@@ -150,7 +150,14 @@ def test_layer0_precheck_detects_missing_required_keys_on_real_package(tmp_path:
         pytest.skip("本地未找到真实样例任务包")
     ws = tmp_path / "ws"
     shutil.copytree(src_task, ws / "task")
-    report = run_review_precheck(ws, source_task_root=src_task)
+    # 模拟未补齐 required_keys 的 JSON 输出契约，验证 L0 快检准确捕获该硬性问题。
+    schema_path = ws / "task/target_study/evaluator/schema.json"
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    for out in schema.get("required_outputs", []):
+        if out.get("format") == "json":
+            out.pop("required_keys", None)
+    atomic_write_json(schema_path, schema)
+    report = run_review_precheck(ws, source_task_root=ws / "task")
     assert report["schema_version"] == PRECHECK_SCHEMA
     assert (ws / PRECHECK_NAME).is_file()
     codes = {item["code"] for item in report["hard_issues"]}

@@ -100,7 +100,7 @@ criteria and required output are precise enough to evaluate. Keep each
 criterion separately verifiable, weighted by its scientific importance, and
 free of double counting.
 
-For a v3 checklist, assign each capability label from the scientific behavior
+For a v3/v4 capability checklist (prefer upgrading to `researchfactory.hep_checklist.v4`), assign each capability label from the scientific behavior
 that its scoring item actually assesses. Correct mislabeled items and record
 the item IDs, original and corrected labels, and supporting reasons in
 `capability_evidence`. Verify that each resulting capability has a genuine
@@ -111,16 +111,20 @@ opportunity in the public question and a supporting output or trace:
 - Check that `knowledge_understanding` items test a prerequisite physical or
   experimental-convention decision connected to the main task rather than
   disconnected trivia.
-- Check that decisive physical conclusions and core equations carry meaningful
-  weight and `"critical": true` gating, and move checkable cross-field
-  consistency or non-duplicate rules into `schema.json` (`consistency_checks`
-  / `distinct_value_checks`) when applicable.
+- Decouple bundled `"check": "judge"` items into separate atomic items (at most
+  95 words each, 1 observable requirement per item, no `"critical"` on scored
+  items) whose weights sum to the group weight, and define 1–5 top-level
+  `critical_gates` (`category` in `theory`, `steps`, `method`) checking the
+  Solver's final converged theory/steps/methodology from the trajectory without
+  capping the score. Move checkable cross-field consistency or non-duplicate
+  rules into `schema.json` (`consistency_checks` / `distinct_value_checks`)
+  when applicable.
 - Check the timing of a plan or prediction when the criterion requires it to
   precede a calculation, and verify that `task_planning` evaluates genuine
   task-specific planning rather than echoing prompt steps.
 For open decisions, check that the reference describes the relevant
 physical constraints and credits justified alternative hypotheses or methods.
-When a v2 task supports substantive capability scoring, an upgrade to v3 is
+When a v2 or v3 task supports substantive capability scoring, an upgrade to v4 is
 allowed if it preserves the scientific objective and decisive reference checks.
 
 If the calculation is sound and its description is misleading, align the
@@ -139,8 +143,8 @@ review are both required.
 ## 4. Write the scientific review report
 
 Write `scientific_review.json` at the workspace root. Use the following ordered
-check list for a v3 scoring checklist. For other scoring checklist versions,
-use the first seven checks. If you upgrade the package to v3, use all eight.
+check list for a v3/v4 scoring checklist. For other scoring checklist versions,
+use the first seven checks. If you upgrade the package to v3/v4, use all eight.
 Replace the example evidence with task-specific findings.
 
 ```json
@@ -163,6 +167,6 @@ Replace the example evidence with task-specific findings.
 
 Each assessment is `pass`, `concern`, or `fail`. The status is `accepted`,
 `repaired`, or `failed`. Use `repaired` after making and checking a concrete
-repair. If any check fails, the status must be `failed`. For v3, the
+repair. If any check fails, the status must be `failed`. For v3/v4, the
 `capability_evidence` check must pass for an accepted or repaired package.
 Verify the ordered check names and evidence before finishing.

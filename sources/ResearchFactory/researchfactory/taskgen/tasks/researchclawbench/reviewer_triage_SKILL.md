@@ -72,8 +72,9 @@ and `scientific_review.json` (`status: "accepted"`) at the workspace root.
 Choose `minor_fix` only when ALL detected issues are local, unambiguous, and do **not** require
 recomputing `reference.json` values, modifying `data/*.csv`, or reading the full target paper.
 Examples allowed in `minor_fix`:
-- Fixing mislabeled `capability` tags (e.g., `model_invocation -> data_analysis`) or adding missing
-  `"critical": true` flags / rebalancing weights while preserving weights summing to `1.0`.
+- Fixing mislabeled `capability` tags (e.g., `model_invocation -> data_analysis`), decoupling
+  an over-long bundled v4 `judge` item (`>95` words) into atomic items, or adding/refining
+  top-level `critical_gates` while preserving weights summing to `1.0`.
 - Filling missing `required_keys` in `schema.json` that are already explicitly named in `task_info.json`.
 - Removing bloated tautological `non_negative` entries in `consistency_checks` or adding straightforward
   `distinct_value_checks` over existing JSON pointers.
@@ -132,8 +133,8 @@ Always write `review_triage.json` at the workspace root:
 ```
 
 When `decision` is `"pass"` or `"minor_fix"`, also write `scientific_review.json` at the workspace root
-using this **exact** schema and ordered check names (use all 8 checks for a v3 checklist; omit
-`capability_evidence` for non-v3 checklists). Every check entry must use the exact keys `name`,
+using this **exact** schema and ordered check names (use all 8 checks for a v3/v4 checklist; omit
+`capability_evidence` for non-capability checklists). Every check entry must use the exact keys `name`,
 `assessment` (`pass`, `concern`, or `fail`), and `evidence`, and the top-level object must include
 `schema_version`, `status` (`"accepted"` for `pass`, `"repaired"` for `minor_fix`), `checks`, and
 non-empty `summary`:

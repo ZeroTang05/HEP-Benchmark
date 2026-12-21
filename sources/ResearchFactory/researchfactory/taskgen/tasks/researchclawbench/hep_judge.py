@@ -28,8 +28,6 @@ SOLVER_TRACE_NAME = "solver_trace.jsonl"
 ASSESSMENTS = frozenset({"pass", "concern", "fail"})
 SCIENTIFIC_ASSESSMENTS = frozenset({"accepted", "needs_review", "rejected"})
 REQUIRED_DIMENSIONS = ("method", "uncertainty", "interpretation")
-CRITICAL_FAILURE_SCORE_CAP = 0.5
-HIGH_SCORE_AUDIT_THRESHOLD = 0.8
 _CONTRADICTORY_PASS_RE = re.compile(
     r"\b(?:"
     r"inconsistent\s+by|"
@@ -85,9 +83,11 @@ def observable_trace(path: Path) -> list[dict[str, Any]]:
     return events
 
 
-def uses_trace(groups: list[dict[str, Any]]) -> bool:
-    """仅为声明轨迹证据的评分项传递运行记录。"""
-    return any(item.get("evidence") == "trace" for group in groups for item in group["items"])
+def uses_trace(groups: list[dict[str, Any]], critical_gates: list[dict[str, Any]] | None = None) -> bool:
+    """当存在轨迹证据项或核心理论/步骤/方法门控时，向 Judge 暂存运行轨迹。"""
+    return bool(critical_gates) or any(
+        item.get("evidence") == "trace" for group in groups for item in group["items"]
+    )
 
 
 def stage_judge_workspace(
@@ -114,8 +114,9 @@ def stage_judge_workspace(
     shutil.copytree(solver_root, staged_solver)
     staged_evaluation = workspace / JUDGE_EVALUATION_NAME
     shutil.copy2(evaluation_path, staged_evaluation)
+    eval_payload = _read_json(staged_evaluation)
     trace_path = None
-    if uses_trace(_read_json(staged_evaluation).get("rubric", [])):
+    if uses_trace(eval_payload.get("rubric", []), eval_payload.get("critical_gates")):
         if solver_trace is None:
             raise ValueError("Judge requires the Solver trace for this rubric")
         trace_path = workspace / SOLVER_TRACE_NAME
@@ -133,11 +134,12 @@ def stage_judge_workspace(
 
 
 def build_judge_prompt(*, task_id: str, input_data: HepJudgeInput) -> str:
-    """构造严格要求 JSON 输出的 LLM Judge 提示。"""
+    """构造严格要求 JSON 输出的 LLM Judge 提示（原子小项累加计分 + 轨迹级解耦核心门控）。"""
     deterministic = _read_json(input_data.evaluation_path)
     groups = deterministic.get("rubric", [])
+    critical_gates = deterministic.get("critical_gates") or []
     manual = [item for group in groups for item in group["items"] if item["check"] == "judge"]
-    report = {
+    report: dict[str, Any] = {
         "schema_version": HEP_JUDGEMENT_SCHEMA,
         "deterministic_score": deterministic["score"],
         "deterministic_passed": deterministic["passed"],
@@ -150,49 +152,84 @@ def build_judge_prompt(*, task_id: str, input_data: HepJudgeInput) -> str:
     rubric_instruction = ""
     if manual:
         criteria = [
-            {key: item[key] for key in ("id", "criterion", "weight", "output", "capability", "evidence", "critical") if key in item}
+            {key: item[key] for key in ("id", "criterion", "weight", "output", "capability", "evidence") if key in item}
             for item in manual
         ]
         rubric_instruction = f"""
-## Score the declared scientific criteria
+## Score the decoupled atomic scientific criteria
 
-Return one verdict for each of the listed criteria. Inspect its assigned output and
-analysis code as needed. Before setting `passed`, check for substantive defects in the
-submitted deliverables:
-- mathematical self-contradictions or wrong coefficients between written equations (even if
-  auxiliary code happens to implement a consistent version),
+Return one boolean verdict (`passed`) for each listed atomic criterion. Evaluate the Solver's
+**final submitted deliverables and final converged implementation** (do NOT penalize intermediate
+exploratory attempts in the trace that the Solver recognized and corrected before producing the
+final deliverables). Before setting `passed` to `true`, verify there is no substantive defect on
+that specific atomic point:
+- mathematical self-contradictions or wrong coefficients in the final written equations,
 - conclusions whose direction, sign, or statistical polarity contradicts the data or test,
-- copy-pasted or identical placeholder ranges across distinct items that the criterion
-  requires to be differentiated,
+- copy-pasted or identical placeholder ranges across distinct items required to be differentiated,
 - missing or fabricated evidence.
 
-Enforce strict verdict-reason consistency: if your `reason` identifies any substantive
-mathematical, logical, or evidential defect on a criterion, you MUST set `passed` to
-`false`. Never note a factor-of-2 equation contradiction, reversed conclusion, or
-placeholder copy in `reason` while still setting `passed` to `true`.
-When a criterion has `"critical": true`, it is a core scientific gate; failing it prevents
-the submission from passing overall.
+Enforce strict verdict-reason consistency: if your `reason` identifies any substantive defect on
+that atomic criterion, you MUST set `passed` to `false`.
 
 {json.dumps(criteria, ensure_ascii=False, indent=2)}
 """
-        if input_data.trace_path is not None:
+        if input_data.trace_path is not None and any(item.get("evidence") == "trace" for item in manual):
             rubric_instruction += f"""
-For a criterion with `evidence=trace`, also inspect the timing of statements and
+For a scored criterion with `evidence=trace`, also inspect the timing of statements and
 tool actions in `{SOLVER_TRACE_NAME}`. Credit a prior plan or prediction only if
 the statement precedes the relevant calculation or test. Tool-call and retry counts
-alone show no capability. Copy the integer `event` values from the evidence rows
-into that verdict's `event_refs` array. Use event values distinct from one another.
-Every passing trace verdict needs at least one reference. A failing trace verdict
-can use an empty array if there is no relevant event. Add `event_refs` only to the
-verdicts that already have that key in the template below.
+alone show no capability. Copy distinct integer `event` values from the evidence rows
+into that verdict's `event_refs` array. Every passing trace verdict needs at least one
+reference. A failing trace verdict can use an empty array if there is no relevant event.
+Add `event_refs` only to scored verdicts that already have that key in the template below.
 """
         verdicts = []
         for item in manual:
-            verdict = {"id": item["id"], "passed": False, "reason": "<evidence or gap>"}
+            verdict: dict[str, Any] = {"id": item["id"], "passed": False, "reason": "<evidence or gap>"}
             if item.get("evidence") == "trace":
                 verdict["event_refs"] = []
             verdicts.append(verdict)
         report["rubric_results"] = verdicts
+
+    gates_instruction = ""
+    if critical_gates:
+        gates_payload = [
+            {key: gate[key] for key in ("id", "category", "criterion", "output") if key in gate}
+            for gate in critical_gates
+        ]
+        gates_instruction = f"""
+## Evaluate decoupled critical gates on final converged theory, steps, and method
+
+Inspect `{SOLVER_TRACE_NAME}` together with the final code and files under `solver_output/` to
+evaluate each critical gate below. Critical gates are **completely decoupled from `rubric_score`**
+(they carry zero score weight and never cap or reduce `rubric_score`); they act purely as a
+diagnostic indicator flagging whether the Solver's **key theory (`theory`), key analytical steps
+(`steps`), or key methodology (`method`)** contains a fundamental defect requiring human inspection:
+- **Judge ONLY the final converged approach (allow self-correction)**: Normal scientific research
+  involves trial and error. If the Solver tried a flawed formula, parameter choice, or script
+  earlier in `{SOLVER_TRACE_NAME}`, detected the issue, and corrected it so that the **final**
+  theory, steps, and method producing the submitted deliverables are scientifically sound, you
+  MUST set `passed` to `true`. Never penalize self-corrected exploratory attempts.
+- **Flag genuine unresolved core defects**: Set `passed` to `false` when the final converged
+  theory, key steps, or key method used to produce the submitted answer retains a fundamental
+  flaw (e.g., violating a physical law, unresolved equation contradiction, skipped/invalid core
+  inference step, final executed code contradicting the stated method, or reversed conclusion sign).
+- **Mandatory trajectory evidence (`event_refs`)**: Every entry in `critical_gate_results` MUST
+  cite distinct integer `event` IDs from `{SOLVER_TRACE_NAME}` pinpointing the final converged
+  derivation/execution (or the defective final step) that supports your judgement.
+
+{json.dumps(gates_payload, ensure_ascii=False, indent=2)}
+"""
+        report["critical_gate_results"] = [
+            {
+                "id": gate["id"],
+                "passed": False,
+                "reason": "<evidence from final converged trajectory and deliverables>",
+                "event_refs": [],
+            }
+            for gate in critical_gates
+        ]
+
     report["reason"] = "<one concise evidence-based explanation>"
     report["rubric_score"] = None
     if groups:
@@ -204,8 +241,9 @@ verdicts that already have that key in the template below.
         score_instruction = (
             f"The programmatic checks have already earned {automatic_earned:.12g} "
             "toward the final score. Start with that subtotal and add the weights "
-            "of the passing scientific criteria. A scientific item with an assigned output "
-            "earns its weight only when the output is readable and the verdict passes."
+            "of the passing atomic scientific criteria. Do NOT cap or alter `rubric_score` "
+            "based on `critical_gate_results`: the total score is strictly the sum of all "
+            "earned item weights."
         )
     else:
         score_instruction = (
@@ -230,14 +268,15 @@ instead of claiming to have visually inspected a figure.
 For a qualitative task, assess the work it requests. For an inapplicable
 general dimension, record assessment=pass with a reason explaining why it is
 inapplicable. Such dimensions do not earn rubric points by themselves.
-{rubric_instruction}
+{rubric_instruction}{gates_instruction}
 ## Assign the final score and scientific assessment
 
 Write `rubric_score` as a JSON number from 0 to 1. {score_instruction}
-Keep `dimensions`, `rubric_results`, and `scientific_assessment` strictly consistent:
-if the submission contains a mathematical self-contradiction, reversed physical conclusion,
-or failed critical criterion, the affected dimension cannot be `pass` and
-`scientific_assessment` cannot be `accepted`.
+Keep `dimensions`, `rubric_results`, `critical_gate_results` (when present), and `scientific_assessment`
+consistent: if any critical gate fails (`passed: false`), set `scientific_assessment` to `needs_review`
+(or `rejected` when core deliverables also fail) — never `accepted` — while keeping `rubric_score` equal
+to the true uncapped sum of passing scored items so high-scoring answers with internal theoretical or
+methodological flaws are cleanly flagged for manual inspection.
 Give a score for every completed assessment. If an issue needs human review, set
 `scientific_assessment` to `needs_review`, explain the issue in `reason`, and still
 score the submission based on the available evidence.
@@ -264,20 +303,14 @@ def _read_json(path: Path) -> dict[str, Any]:
 
 
 def audit_judgement(result: dict[str, Any]) -> dict[str, Any]:
-    """确定性检查评审判词、状态与得分之间的自洽性，识别宽严偏差。"""
+    """确定性检查评审判词、门控状态与总评之间的自洽性（不对总分做封顶截断）。"""
     flags: list[dict[str, Any]] = []
-    critical_failed = result.get("critical_failed") or []
-    if critical_failed:
-        flags.append({
-            "code": "critical_item_failed",
-            "detail": f"critical rubric items failed: {', '.join(critical_failed)}",
-        })
+    gate_failed = result.get("critical_gate_failed") or result.get("critical_failed") or []
     assessment = result.get("scientific_assessment")
-    score = float(result.get("rubric_score", 0.0))
-    if assessment != "accepted" and score >= HIGH_SCORE_AUDIT_THRESHOLD:
+    if assessment == "accepted" and gate_failed:
         flags.append({
-            "code": "high_score_non_accepted",
-            "detail": f"scientific_assessment={assessment} but rubric_score={score:.4f} >= {HIGH_SCORE_AUDIT_THRESHOLD}",
+            "code": "accepted_with_failed_critical_gate",
+            "detail": f"scientific_assessment=accepted despite failed critical gates: {', '.join(gate_failed)}",
         })
     failed_dims = [
         d["name"] for d in result.get("dimensions", [])
@@ -288,16 +321,17 @@ def audit_judgement(result: dict[str, Any]) -> dict[str, Any]:
             "code": "accepted_with_failed_dimension",
             "detail": f"scientific_assessment=accepted despite failed dimensions: {', '.join(failed_dims)}",
         })
-    for verdict in result.get("rubric_results", []):
-        if isinstance(verdict, dict) and verdict.get("passed") is True:
-            match = _CONTRADICTORY_PASS_RE.search(str(verdict.get("reason", "")))
-            if match is not None:
-                flags.append({
-                    "code": "contradictory_pass_verdict",
-                    "item_id": verdict.get("id"),
-                    "matched_phrase": match.group(0),
-                    "detail": f"item {verdict.get('id')} marked passed=true despite defect phrase {match.group(0)!r}",
-                })
+    for list_key in ("rubric_results", "critical_gate_results"):
+        for verdict in result.get(list_key, []):
+            if isinstance(verdict, dict) and verdict.get("passed") is True:
+                match = _CONTRADICTORY_PASS_RE.search(str(verdict.get("reason", "")))
+                if match is not None:
+                    flags.append({
+                        "code": "contradictory_pass_verdict",
+                        "item_id": verdict.get("id"),
+                        "matched_phrase": match.group(0),
+                        "detail": f"{list_key} item {verdict.get('id')} marked passed=true despite defect phrase {match.group(0)!r}",
+                    })
     return {
         "needs_secondary_review": bool(flags),
         "flags": flags,
@@ -323,12 +357,15 @@ def validate_judgement(
         "rubric_score",
     }
     groups = deterministic.get("rubric", [])
+    critical_gates = {gate["id"]: gate for gate in (deterministic.get("critical_gates") or [])}
     manual = {item["id"]: item for group in groups for item in group["items"] if item["check"] == "judge"}
-    if uses_trace(groups) and solver_trace is None:
+    if uses_trace(groups, list(critical_gates.values())) and solver_trace is None:
         raise ValueError("Judge requires the Solver trace for this rubric")
     event_ids = {event["event"] for event in (solver_trace or [])}
     if manual:
         expected.add("rubric_results")
+    if critical_gates:
+        expected.add("critical_gate_results")
     score = result.get("rubric_score")
     if type(score) not in (int, float) or not 0 <= score <= 1:
         raise ValueError("judge_result.json rubric_score must be a finite number between 0 and 1")
@@ -407,20 +444,69 @@ def validate_judgement(
                 item["reason"] = evidence[item["id"]]
                 if item["id"] in event_refs:
                     item["event_refs"] = event_refs[item["id"]]
-        # 已通过校验的逐项结果决定正式分数，避免模型的加总偏差；核心门控项失败时封顶得分。
-        raw_score = min(1.0, math.fsum(group["earned"] for group in breakdown))
-        failed_critical = critical_failures(breakdown)
-        if failed_critical:
-            result["raw_rubric_score"] = raw_score
-            result["critical_failed"] = failed_critical
-            result["rubric_score"] = min(raw_score, CRITICAL_FAILURE_SCORE_CAP)
-        else:
-            result["rubric_score"] = raw_score
+        # 已通过校验的原子小项累加和即为唯一正式总分；不再做上限封顶。
+        result["rubric_score"] = min(1.0, math.fsum(group["earned"] for group in breakdown))
         result["rubric_groups"] = breakdown
         scores = capability_scores(breakdown)
         if scores:
             result["capability_scores"] = scores
-    result["consistency_audit"] = audit_judgement(result)
+
+    failed_gates: list[str] = []
+    if critical_gates:
+        raw_gates = result.get("critical_gate_results", [])
+        if not isinstance(raw_gates, list):
+            raise ValueError("critical_gate_results must be an array")
+        seen_gates: set[str] = set()
+        validated_gates: list[dict[str, Any]] = []
+        for gverdict in raw_gates:
+            if (not isinstance(gverdict, dict)
+                    or set(gverdict) != {"id", "passed", "reason", "event_refs"}
+                    or not isinstance(gverdict["id"], str) or gverdict["id"] not in critical_gates
+                    or gverdict["id"] in seen_gates or type(gverdict["passed"]) is not bool
+                    or not isinstance(gverdict["reason"], str) or not gverdict["reason"].strip()):
+                raise ValueError(
+                    "each critical_gate_results entry needs exact fields {id, passed, reason, event_refs} for a unique declared gate"
+                )
+            gid = gverdict["id"]
+            seen_gates.add(gid)
+            refs = gverdict["event_refs"]
+            if (not isinstance(refs, list)
+                    or any(type(ref) is not int or ref not in event_ids for ref in refs)
+                    or len(refs) != len(set(refs))
+                    or (event_ids and not refs)):
+                raise ValueError(f"critical gate {gid} must cite valid distinct Solver event IDs in event_refs")
+            gate_spec = critical_gates[gid]
+            passed = gverdict["passed"]
+            if not passed:
+                failed_gates.append(gid)
+            validated_gates.append({
+                "id": gid,
+                "category": gate_spec["category"],
+                "criterion": gate_spec["criterion"],
+                **({"output": gate_spec["output"]} if "output" in gate_spec else {}),
+                "passed": passed,
+                "reason": gverdict["reason"],
+                "event_refs": refs,
+            })
+        if seen_gates != critical_gates.keys():
+            raise ValueError("Judge must assess every declared critical gate exactly once")
+        result["critical_gate_results"] = validated_gates
+    elif groups:
+        # 兼容尚未拆分 critical_gates 的旧 v3 清单：仅提取失败门控用于标记核查，绝不封顶总分。
+        failed_gates = critical_failures(result["rubric_groups"])
+
+    result["critical_gate_failed"] = failed_gates
+    audit = audit_judgement(result)
+    result["consistency_audit"] = audit
+    review_reasons: list[str] = []
+    if failed_gates:
+        review_reasons.append(f"critical_gate_failed: {', '.join(failed_gates)}")
+    if result["scientific_assessment"] == "needs_review":
+        review_reasons.append("scientific_assessment=needs_review")
+    if audit["needs_secondary_review"]:
+        review_reasons.append("consistency_audit_flagged")
+    result["needs_manual_review"] = bool(review_reasons)
+    result["manual_review_reasons"] = review_reasons
     if solver_events_path is not None:
         result["tool_call_metrics"] = compute_tool_call_metrics(solver_events_path)
     return result

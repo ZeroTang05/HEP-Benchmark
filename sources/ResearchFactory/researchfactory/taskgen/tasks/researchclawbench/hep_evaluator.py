@@ -15,7 +15,7 @@ from typing import Any
 import pymupdf
 
 from researchfactory.taskgen.tasks.researchclawbench.hep_rubric import (
-    normalize_output_path, rubric_enabled, rubric_path, validate_rubric,
+    normalize_output_path, rubric_enabled, rubric_path, validate_rubric, validate_rubric_bundle,
 )
 
 
@@ -87,6 +87,7 @@ class HepEvaluationResult:
     score: float
     checks: tuple[HepCheckResult, ...]
     rubric: list[dict[str, Any]] | None = None
+    critical_gates: list[dict[str, Any]] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -95,6 +96,7 @@ class HepEvaluationResult:
             "score": self.score,
             "checks": [check.to_dict() for check in self.checks],
             **({"rubric": self.rubric} if self.rubric is not None else {}),
+            **({"critical_gates": self.critical_gates} if self.critical_gates else {}),
         }
 
 
@@ -432,14 +434,23 @@ class HepEvaluatorContract:
             checks.append(HepCheckResult(name, passed, detail))
 
         if rubric_enabled(task_root):
-            groups = validate_rubric(json.loads(rubric_path(task_root).read_text(encoding="utf-8")), schema)
+            groups, critical_gates = validate_rubric_bundle(
+                json.loads(rubric_path(task_root).read_text(encoding="utf-8")),
+                schema,
+            )
             results = {check.name: check.passed for check in checks}
             fixed = [item for group in groups for item in group["items"] if item["check"] != "judge"]
             # 确定性分按自动小项的权重归一化，使用完整清单算出的总分在科学评审后生成。
             # 纯定性任务只有文件检查，因此确定性分只反映交付完整度。
             earned = math.fsum(item["weight"] for item in fixed if results[item["check"]])
             score = earned / math.fsum(item["weight"] for item in fixed) if fixed else sum(results.values()) / len(results)
-            return HepEvaluationResult(all(results.values()), score, tuple(checks), groups)
+            return HepEvaluationResult(
+                all(results.values()),
+                score,
+                tuple(checks),
+                groups,
+                critical_gates or None,
+            )
 
         total = len(checks)
         passed_count = sum(1 for check in checks if check.passed)

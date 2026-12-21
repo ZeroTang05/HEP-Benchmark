@@ -10,6 +10,10 @@ from typing import Any
 
 SCHEMA = "researchfactory.hep_checklist.v2"
 CAPABILITY_SCHEMA = "researchfactory.hep_checklist.v3"
+ATOMIC_GATE_SCHEMA = "researchfactory.hep_checklist.v4"
+CAPABILITY_SCHEMAS = (CAPABILITY_SCHEMA, ATOMIC_GATE_SCHEMA)
+GATE_CATEGORIES = ("theory", "steps", "method")
+MAX_ATOMIC_JUDGE_WORDS = 95
 CAPABILITIES = (
     "knowledge_understanding", "task_planning", "hypothesis_generation",
     "analysis_design", "tool_use", "model_invocation", "physical_consistency", "data_analysis",
@@ -55,11 +59,49 @@ def normalize_output_path(value: Any) -> str | None:
     return path.as_posix()
 
 
-def validate_rubric(value: Any, evaluator: dict[str, Any]) -> list[dict[str, Any]]:
-    """小项占整题的比例，组权重等于组内小项之和。"""
-    if not isinstance(value, dict) or value.get("schema_version") not in (SCHEMA, CAPABILITY_SCHEMA):
-        raise ValueError(f"checklist schema_version must be {SCHEMA} or {CAPABILITY_SCHEMA}")
-    capability_rubric = value["schema_version"] == CAPABILITY_SCHEMA
+def validate_critical_gates(
+    value: Any,
+    *,
+    outputs: set[str],
+    seen: set[str],
+    required: bool = False,
+) -> list[dict[str, Any]]:
+    """校验与分数解耦的核心理论/步骤/方法门控列表。"""
+    if value is None:
+        if required:
+            raise ValueError("v4 checklist requires a non-empty top-level critical_gates array")
+        return []
+    gates = _rows(value, "critical_gates")
+    if len(gates) > 6:
+        raise ValueError("critical_gates must contain at most 6 core gates per task")
+    validated: list[dict[str, Any]] = []
+    for gate in gates:
+        extra = set(gate) - {"id", "category", "criterion", "output"}
+        if extra:
+            raise ValueError(f"critical_gates entry has unsupported fields: {', '.join(sorted(extra))}")
+        gate_id = _id(gate.get("id"), seen)
+        category = _text(gate.get("category"), f"{gate_id}.category")
+        if category not in GATE_CATEGORIES:
+            raise ValueError(f"{gate_id}.category must be one of {GATE_CATEGORIES}")
+        criterion = _text(gate.get("criterion"), f"{gate_id}.criterion")
+        entry: dict[str, Any] = {"id": gate_id, "category": category, "criterion": criterion}
+        if "output" in gate:
+            out_name = _text(gate.get("output"), f"{gate_id}.output")
+            if f"required_output:{out_name}" not in outputs:
+                raise ValueError(f"{gate_id}.output must identify one declared Solver output")
+            entry["output"] = out_name
+        validated.append(entry)
+    return validated
+
+
+def validate_rubric_bundle(value: Any, evaluator: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """校验小项权重与核心门控，返回 (groups, critical_gates)。"""
+    allowed_schemas = (SCHEMA, *CAPABILITY_SCHEMAS)
+    if not isinstance(value, dict) or value.get("schema_version") not in allowed_schemas:
+        raise ValueError(f"checklist schema_version must be one of {allowed_schemas}")
+    schema_ver = value["schema_version"]
+    capability_rubric = schema_ver in CAPABILITY_SCHEMAS
+    is_v4 = schema_ver == ATOMIC_GATE_SCHEMA
     groups = _rows(value.get("groups"), "groups")
     numeric = [f"numeric:{check['name']}" for check in evaluator.get("numeric_checks", [])]
     consistency = [f"consistency:{check['name']}" for check in evaluator.get("consistency_checks", [])]
@@ -84,11 +126,16 @@ def validate_rubric(value: Any, evaluator: dict[str, Any]) -> list[dict[str, Any
         item_weights = []
         for item in items:
             item_id = _id(item.get("id"), seen)
-            _text(item.get("criterion"), f"{item_id}.criterion")
+            criterion = _text(item.get("criterion"), f"{item_id}.criterion")
             item_weights.append(_weight(item.get("weight"), item_id))
             check = _text(item.get("check"), f"{item_id}.check")
-            if "critical" in item and type(item["critical"]) is not bool:
-                raise ValueError(f"{item_id}.critical must be a boolean")
+            if "critical" in item:
+                if is_v4:
+                    raise ValueError(
+                        f"{item_id}: v4 scored items must not carry 'critical'; declare decoupled gates in top-level critical_gates"
+                    )
+                if type(item["critical"]) is not bool:
+                    raise ValueError(f"{item_id}.critical must be a boolean")
             if "capability" in item and (not capability_rubric or item["capability"] not in CAPABILITIES):
                 raise ValueError(f"{item_id}.capability must identify a benchmark capability")
             if "capability" in item and check.startswith("required_output:"):
@@ -99,6 +146,10 @@ def validate_rubric(value: Any, evaluator: dict[str, Any]) -> list[dict[str, Any
             if check == "judge":
                 if (not trace or "output" in item) and f"required_output:{item.get('output')}" not in outputs:
                     raise ValueError(f"{item_id}.output must identify one declared Solver output")
+                if is_v4 and len(criterion.split()) > MAX_ATOMIC_JUDGE_WORDS:
+                    raise ValueError(
+                        f"{item_id}: v4 atomic judge criterion has {len(criterion.split())} words (> {MAX_ATOMIC_JUDGE_WORDS}); decouple into separate atomic items"
+                    )
             elif check in allowed:
                 automatic[check] += 1
             else:
@@ -118,6 +169,18 @@ def validate_rubric(value: Any, evaluator: dict[str, Any]) -> list[dict[str, Any
         item["check"] == "judge" and "capability" in item for group in groups for item in group["items"]
     ):
         raise ValueError("a rubric without numeric checks needs capability evidence assessed by Judge")
+    critical_gates = validate_critical_gates(
+        value.get("critical_gates"),
+        outputs=outputs,
+        seen=seen,
+        required=is_v4,
+    )
+    return groups, critical_gates
+
+
+def validate_rubric(value: Any, evaluator: dict[str, Any]) -> list[dict[str, Any]]:
+    """小项占整题的比例，组权重等于组内小项之和。"""
+    groups, _gates = validate_rubric_bundle(value, evaluator)
     return groups
 
 
@@ -132,7 +195,7 @@ def task_capabilities(root: Path) -> list[str]:
     if not rubric_enabled(root):
         return []
     rubric = json.loads(rubric_path(root).read_text(encoding="utf-8"))
-    return rubric_capabilities(rubric["groups"]) if rubric["schema_version"] == CAPABILITY_SCHEMA else []
+    return rubric_capabilities(rubric["groups"]) if rubric["schema_version"] in CAPABILITY_SCHEMAS else []
 
 
 def capability_scores(groups: list[dict[str, Any]]) -> dict[str, float]:

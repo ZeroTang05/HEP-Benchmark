@@ -176,7 +176,7 @@ task/target_study/evaluator/reference.json
 required Solver output, and give each numeric check an output path, JSON pointer,
 reference key, and non-negative absolute tolerance. `reference.json` must use
 `researchfactory.hep_evaluator_reference.v1` and contain a `values` object.
-For a dedicated qualitative task, follow the v3 protocol for Judge criteria
+For a dedicated qualitative task, follow the v4 atomic rubric protocol for Judge criteria
 and omit numerical values. Keep the evaluator hidden.
 
 Specify the required paths, JSON fields, units and analysis constraints as
@@ -187,9 +187,13 @@ use scientifically justified tolerances.
 
 ## Checklist
 
-For HEP tasks, use the two-level JSON contract in the HEP protocol. Group small
-criteria by scientific goal. Give every small criterion one observable
-requirement and its own share of the total score. Continue to Self Consistency once the HEP checklist is ready.
+For HEP tasks, use the `researchfactory.hep_checklist.v4` contract in the HEP protocol. Group
+atomic criteria by scientific goal: give every small criterion **one single observable requirement**
+(at most 95 words, never bundling multiple sub-claims or carrying `"critical"`) and its own share of
+the total score so the total score is strictly the sum of all atomic items. Define decoupled
+trajectory-anchored `critical_gates` at the top level (`category` in `theory`, `steps`, `method`)
+to check the Solver's final converged approach without capping or altering the score. Continue to
+Self Consistency once the HEP checklist is ready.
 
 For non-HEP tasks, write `task/target_study/checklist.json` as a top-level JSON array, never an
 object wrapper.
