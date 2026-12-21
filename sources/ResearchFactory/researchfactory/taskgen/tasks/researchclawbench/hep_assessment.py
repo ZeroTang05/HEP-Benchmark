@@ -140,16 +140,19 @@ def run_solver(
     model: str,
     timeout: int,
     sandbox: str | None = None,
+    harbor_env: str | None = None,
 ) -> dict[str, Any]:
     """在强隔离沙箱或独立目录中运行解题代理，只提供公开材料和提交格式。"""
-    effective_sandbox = (sandbox or os.environ.get("HEP_SOLVER_SANDBOX") or "opensandbox").strip()
+    effective_sandbox = (sandbox or os.environ.get("HEP_SOLVER_SANDBOX") or "harbor").strip()
+    effective_harbor_env = (harbor_env or os.environ.get("HEP_HARBOR_ENV") or "docker").strip()
     contract = public_output_contract(task_root)
     public_hash = Cache.key(
         sha256_file(task_root / "task_info.json"),
         tree_digest(task_root / "data"), tree_digest(task_root / "related_work"),
     )
     fingerprint = Cache.key(
-        "hep_solver.v3", effective_sandbox, public_hash, contract, SOLVER_POLICY, model,
+        "hep_solver.v4", effective_sandbox, effective_harbor_env if effective_sandbox == "harbor" else "",
+        public_hash, contract, SOLVER_POLICY, model,
         os.environ.get("DEEPSEEK_PROVIDER"), os.environ.get("DEEPSEEK_BASE_URL"),
     )
     cached = _cached_stage(root, fingerprint)
@@ -169,12 +172,16 @@ def run_solver(
         {"status": "running", "input_fingerprint": fingerprint, "workspace": str(workspace), "sandbox": effective_sandbox},
     )
     _set_tree_readonly((public, contract_path), readonly=True)
+    extra: dict[str, Any] = {"enable_root_mcp": True, "sandbox": effective_sandbox}
+    if effective_sandbox == "harbor":
+        extra["task_root"] = str(task_root.resolve())
+        extra["harbor_env"] = effective_harbor_env
     try:
         result = get_agent("deepseek_harness").generate(TaskGenJob(
             target={"target_id": "public-hep-task"}, workspace=workspace,
             prompt=SOLVER_POLICY, task_type="hep_solver", model=model,
             max_turns=120, timeout=timeout,
-            extra={"enable_root_mcp": True, "sandbox": effective_sandbox},
+            extra=extra,
         ))
     finally:
         _set_tree_readonly((public, contract_path), readonly=False)
@@ -182,14 +189,21 @@ def run_solver(
         raise RuntimeError(f"Solver 运行失败：{result.status}: {result.message}")
     if immutable != Cache.key(tree_digest(public), sha256_file(workspace / "output_contract.json")):
         raise ValueError("Solver 修改了公开输入或提交格式")
-    record = {
+    dsh_result = result.meta["result"]
+    record: dict[str, Any] = {
         "status": "ok", "input_fingerprint": fingerprint, "workspace": str(workspace),
         "sandbox": effective_sandbox,
         "artifacts": str(output), "artifacts_sha256": tree_digest(output),
         "model": model, "duration_s": result.duration_s,
-        "event_count": result.meta["result"]["event_count"],
-        "events_path": result.meta["result"]["events_path"],
+        "event_count": dsh_result["event_count"],
+        "events_path": dsh_result["events_path"],
     }
+    if dsh_result.get("trajectory_path"):
+        record["trajectory_path"] = dsh_result["trajectory_path"]
+    if dsh_result.get("harbor_evaluation_path"):
+        record["harbor_evaluation_path"] = dsh_result["harbor_evaluation_path"]
+    if dsh_result.get("harbor_reward") is not None:
+        record["harbor_reward"] = dsh_result["harbor_reward"]
     atomic_write_json(root / "_meta.json", record)
     return record
 
@@ -203,7 +217,11 @@ def run_assessment(
     print(f"[solver] {name}", flush=True)
     solver = run_solver(task_root, output_root / "solver" / name, model=model, timeout=solver_timeout)
     record_phase(output_root, "score", name)
-    evaluation = EVALUATOR.evaluate(task_root, Path(solver["artifacts"])).to_dict()
+    harbor_eval_path = Path(solver["harbor_evaluation_path"]) if solver.get("harbor_evaluation_path") else None
+    if harbor_eval_path is not None and harbor_eval_path.is_file():
+        evaluation = json.loads(harbor_eval_path.read_text(encoding="utf-8"))
+    else:
+        evaluation = EVALUATOR.evaluate(task_root, Path(solver["artifacts"])).to_dict()
     events_path = Path(solver["events_path"])
     solver_trace = (
         observable_trace(events_path)
@@ -290,15 +308,10 @@ def main() -> int:
         write_batch_report(args.output_root / "batch_report.json", report)
 
     write_report()
-    try:
-        for task in tasks:
-            run_assessment(task, args.output_root, model=args.model, solver_timeout=args.solver_timeout, judge_timeout=args.judge_timeout)
-            record_phase(args.output_root, "report", task.parent.name)
-            write_report()
-    finally:
-        from researchfactory.taskgen.agents.hep_opensandbox import shutdown_opensandbox_server
-
-        shutdown_opensandbox_server()
+    for task in tasks:
+        run_assessment(task, args.output_root, model=args.model, solver_timeout=args.solver_timeout, judge_timeout=args.judge_timeout)
+        record_phase(args.output_root, "report", task.parent.name)
+        write_report()
     state_path = args.output_root / "workflow_state.json"
     state = json.loads(state_path.read_text(encoding="utf-8"))
     state.update(status="completed", current_stage=None, current_task=None)

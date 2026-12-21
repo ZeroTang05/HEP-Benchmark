@@ -21,7 +21,6 @@ sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 sys.path.insert(0, str(PROJECT_ROOT / "sources/ResearchFactory"))
 
 from model_profiles import load_profile  # noqa: E402
-from researchfactory.taskgen.agents.hep_opensandbox import shutdown_opensandbox_server  # noqa: E402
 from researchfactory.taskgen.tasks.researchclawbench.hep_assessment import run_solver  # noqa: E402
 from researchfactory.taskgen.tasks.researchclawbench.hep_evaluator import CONTRACT as EVALUATOR  # noqa: E402
 from researchfactory.taskgen.tasks.researchclawbench.hep_trace_metrics import (  # noqa: E402
@@ -58,7 +57,8 @@ def solve_and_score_one(
     *,
     model: str,
     solver_timeout: int,
-    sandbox: str = "opensandbox",
+    sandbox: str = "harbor",
+    harbor_env: str = "docker",
 ) -> dict[str, Any]:
     """对单道任务执行 Solver 解题、确定性数值评分与工具调用轨迹统计，单题失败不中断整批。"""
     solver_dir = output_root / "solver" / name
@@ -66,8 +66,23 @@ def solve_and_score_one(
     status_path = solver_dir / "solver_status.json"
     started = time.monotonic()
     try:
-        solver_record = run_solver(task_root, solver_dir, model=model, timeout=solver_timeout, sandbox=sandbox)
-        evaluation = EVALUATOR.evaluate(task_root, Path(solver_record["artifacts"])).to_dict()
+        solver_record = run_solver(
+            task_root,
+            solver_dir,
+            model=model,
+            timeout=solver_timeout,
+            sandbox=sandbox,
+            harbor_env=harbor_env,
+        )
+        harbor_eval_path = (
+            Path(solver_record["harbor_evaluation_path"])
+            if solver_record.get("harbor_evaluation_path")
+            else None
+        )
+        if harbor_eval_path is not None and harbor_eval_path.is_file():
+            evaluation = json.loads(harbor_eval_path.read_text(encoding="utf-8"))
+        else:
+            evaluation = EVALUATOR.evaluate(task_root, Path(solver_record["artifacts"])).to_dict()
         atomic_write_json(score_dir / "evaluation.json", evaluation)
 
         events_path = Path(solver_record["events_path"])
@@ -163,9 +178,16 @@ def main() -> int:
     parser.add_argument("--solver-timeout", type=int, default=1800, help="单题 Solver 超时秒数，默认 1800")
     parser.add_argument(
         "--sandbox",
-        choices=("opensandbox", "local"),
-        default=os.environ.get("HEP_SOLVER_SANDBOX", "opensandbox"),
-        help="Solver 隔离运行环境，默认 opensandbox（Docker 强隔离沙箱）",
+        choices=("harbor", "local"),
+        default=os.environ.get("HEP_SOLVER_SANDBOX", "harbor"),
+        help="Solver 隔离运行环境，默认 harbor（Harbor 容器化沙箱评测后端）",
+    )
+    parser.add_argument(
+        "--env",
+        dest="harbor_env",
+        choices=("docker", "daytona", "modal"),
+        default=os.environ.get("HEP_HARBOR_ENV", "docker"),
+        help="Harbor 执行环境后端，默认 docker（可切换 daytona / modal 云端沙箱）",
     )
     parser.add_argument("--limit", type=int, help="仅运行前 N 道题（小规模试实验）")
     parser.add_argument("--task", action="append", dest="tasks", help="仅运行指定任务目录名（可多次传参）")
@@ -203,6 +225,7 @@ def main() -> int:
         "context_window": os.environ.get("DEEPSEEK_CONTEXT_WINDOW"),
         "proxy_cleared": args.no_proxy,
         "sandbox": args.sandbox,
+        "harbor_env": args.harbor_env if args.sandbox == "harbor" else None,
         "workers": args.workers,
         "solver_timeout": args.solver_timeout,
         "task_count": len(tasks),
@@ -231,43 +254,40 @@ def main() -> int:
     )
 
     done_counter = len(outcomes)
-    try:
-        with ThreadPoolExecutor(max_workers=args.workers) as pool:
-            future_map = {
-                pool.submit(
-                    solve_and_score_one, name, task_root, output_root,
-                    model=profile.model, solver_timeout=args.solver_timeout,
-                    sandbox=args.sandbox,
-                ): name
-                for name, task_root in pending
-            }
-            for future in as_completed(future_map):
-                name = future_map[future]
-                result = future.result()
-                with lock:
-                    outcomes[name] = result
-                    done_counter += 1
-                    write_summary_report(
-                        output_root, review_root=review_root, model=profile.model,
-                        profile_name=profile.name, total_tasks=len(tasks), outcomes=outcomes,
+    with ThreadPoolExecutor(max_workers=args.workers) as pool:
+        future_map = {
+            pool.submit(
+                solve_and_score_one, name, task_root, output_root,
+                model=profile.model, solver_timeout=args.solver_timeout,
+                sandbox=args.sandbox, harbor_env=args.harbor_env,
+            ): name
+            for name, task_root in pending
+        }
+        for future in as_completed(future_map):
+            name = future_map[future]
+            result = future.result()
+            with lock:
+                outcomes[name] = result
+                done_counter += 1
+                write_summary_report(
+                    output_root, review_root=review_root, model=profile.model,
+                    profile_name=profile.name, total_tasks=len(tasks), outcomes=outcomes,
+                )
+                if result["status"] == "ok":
+                    tc = result.get("tool_call_metrics") or {}
+                    print(
+                        f"[{done_counter}/{len(tasks)}] ok: {name} "
+                        f"det_score={result['deterministic_score']:.4f} passed={result['deterministic_passed']} "
+                        f"tools={tc.get('total_calls', 0)}({tc.get('success_rate', 0.0):.1%}) "
+                        f"time={result['duration_s']}s",
+                        flush=True,
                     )
-                    if result["status"] == "ok":
-                        tc = result.get("tool_call_metrics") or {}
-                        print(
-                            f"[{done_counter}/{len(tasks)}] ok: {name} "
-                            f"det_score={result['deterministic_score']:.4f} passed={result['deterministic_passed']} "
-                            f"tools={tc.get('total_calls', 0)}({tc.get('success_rate', 0.0):.1%}) "
-                            f"time={result['duration_s']}s",
-                            flush=True,
-                        )
-                    else:
-                        print(
-                            f"[{done_counter}/{len(tasks)}] failed: {name} "
-                            f"{result.get('error_type')}: {result.get('error', '')[:160]}",
-                            flush=True,
-                        )
-    finally:
-        shutdown_opensandbox_server()
+                else:
+                    print(
+                        f"[{done_counter}/{len(tasks)}] failed: {name} "
+                        f"{result.get('error_type')}: {result.get('error', '')[:160]}",
+                        flush=True,
+                    )
 
     final_report = write_summary_report(
         output_root, review_root=review_root, model=profile.model,

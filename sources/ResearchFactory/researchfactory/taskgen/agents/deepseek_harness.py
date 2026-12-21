@@ -87,6 +87,8 @@ def build_request(job: TaskGenJob) -> dict[str, Any]:
         "research_services": bool(job.extra.get("research_services", False)),
         "delegate_task_series": bool(job.extra.get("delegate_task_series", False)),
         "enable_root_mcp": bool(job.extra.get("enable_root_mcp", False)),
+        **({"task_root": str(Path(job.extra["task_root"]).resolve())} if job.extra.get("task_root") else {}),
+        **({"harbor_env": str(job.extra["harbor_env"])} if job.extra.get("harbor_env") else {}),
         **({"permission_mode": str(job.extra["permission_mode"])} if job.extra.get("permission_mode") else {}),
         **({"submission_marker": job.extra["submission_marker"]} if job.extra.get("submission_marker") else {}),
         "harness_home": str(_runner_path().parents[2] / ".cache/deepseek-harness"),
@@ -162,10 +164,10 @@ class DeepSeekHarnessAgent(AgentAdapter):
             )
 
         sandbox_mode = str(request.get("sandbox") or "local").strip()
-        if sandbox_mode == "opensandbox":
-            from researchfactory.taskgen.agents.hep_opensandbox import run_in_opensandbox
+        if sandbox_mode == "harbor":
+            from researchfactory.taskgen.tasks.researchclawbench.hep_harbor import run_in_harbor
 
-            agent_result = run_in_opensandbox(request, timeout=job.timeout)
+            agent_result = run_in_harbor(request, timeout=job.timeout)
         elif sandbox_mode == "local":
             agent_result = self._execute(request, request_path, timeout=job.timeout)
         else:

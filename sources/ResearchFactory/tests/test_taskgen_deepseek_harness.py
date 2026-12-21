@@ -47,16 +47,18 @@ def test_build_request_preserves_runtime_boundary(tmp_path: Path) -> None:
     assert request["harness_home"].endswith("/.cache/deepseek-harness")
 
 
-def test_build_request_enables_root_mcp_and_opensandbox_mode(tmp_path: Path) -> None:
+def test_build_request_enables_root_mcp_and_harbor_mode(tmp_path: Path) -> None:
     job = _job(tmp_path)
     job.extra["enable_root_mcp"] = True
-    job.extra["sandbox"] = "opensandbox"
+    job.extra["sandbox"] = "harbor"
+    job.extra["harbor_env"] = "docker"
     job.extra["permission_mode"] = "danger-full-access"
 
     request = build_request(job)
 
     assert request["enable_root_mcp"] is True
-    assert request["sandbox"] == "opensandbox"
+    assert request["sandbox"] == "harbor"
+    assert request["harbor_env"] == "docker"
     assert request["permission_mode"] == "danger-full-access"
 
 
@@ -108,8 +110,8 @@ def test_deepseek_runtime_has_locked_cli_dependency() -> None:
     lockfile = package.with_name("package-lock.json")
     package_data = json.loads(package.read_text(encoding="utf-8"))
     lock_data = json.loads(lockfile.read_text(encoding="utf-8"))
-    assert package_data["dependencies"]["@deepseek-ai/dsh"] == "0.2.2-rc.1"
-    assert lock_data["packages"]["node_modules/@deepseek-ai/dsh"]["version"] == "0.2.2-rc.1"
+    assert package_data["dependencies"]["@deepseek-ai/dsh"] == "0.3.0-rc.4"
+    assert lock_data["packages"]["node_modules/@deepseek-ai/dsh"]["version"] == "0.3.0-rc.4"
 
 
 def test_deepseek_node_binary_can_be_pinned(monkeypatch) -> None:

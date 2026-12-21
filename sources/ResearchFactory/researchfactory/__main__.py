@@ -65,6 +65,13 @@ def _build_parser() -> argparse.ArgumentParser:
     for name in ("review-root", "score-root", "judge-root"):
         report.add_argument("--" + name)
     report.add_argument("--output", required=True)
+    export = commands.add_parser("hep-export-harbor", help="将已审校通过的 HEP 题库导出为标准 Harbor 题包集")
+    export.add_argument("--review-root", type=Path, required=True)
+    export.add_argument("--output-root", type=Path, required=True)
+    export.add_argument("--task", action="append", dest="tasks")
+    export.add_argument("--limit", type=int)
+    export.add_argument("--allowed-host", action="append", dest="allowed_hosts", default=[])
+    export.add_argument("--timeout", type=float, default=1800.0)
     return parser
 
 
@@ -178,6 +185,29 @@ def _hep_batch_report_command(args) -> int:
 
 
 
+def _hep_export_harbor_command(args) -> int:
+    from researchfactory.taskgen.tasks.researchclawbench.hep_harbor import (
+        export_harbor_dataset,
+        resolve_allowed_hosts,
+    )
+
+    try:
+        hosts = resolve_allowed_hosts(extra_hosts=args.allowed_hosts)
+        summary = export_harbor_dataset(
+            args.review_root,
+            args.output_root,
+            task_names=args.tasks,
+            limit=args.limit,
+            allowed_hosts=hosts,
+            timeout_sec=args.timeout,
+        )
+        print(json.dumps(summary, ensure_ascii=False, indent=2))
+        return 0
+    except (OSError, TypeError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
+
 def main(argv: list[str] | None = None) -> int:
     """分发 HEP 命令，输入与运行错误保留明确退出码。"""
     parser = _build_parser()
@@ -192,6 +222,7 @@ def main(argv: list[str] | None = None) -> int:
     handlers = {
         "hep-score": _hep_score_command, "hep-judge": _hep_judge_command,
         "hep-plan": _hep_plan_command, "hep-batch-report": _hep_batch_report_command,
+        "hep-export-harbor": _hep_export_harbor_command,
     }
     if args.cmd in handlers:
         return handlers[args.cmd](args)

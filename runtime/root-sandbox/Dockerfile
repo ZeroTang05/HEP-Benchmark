@@ -1,4 +1,4 @@
-# HEP 统一 ROOT 工具与 OpenSandbox 解题沙箱镜像（支持 linux/arm64 与 linux/amd64）
+# HEP 统一 ROOT 工具与 Harbor 解题沙箱镜像（支持 linux/arm64 与 linux/amd64）
 ARG BASE_IMAGE=rootproject/root:6.30.02-conda
 FROM ${BASE_IMAGE}
 
@@ -35,14 +35,15 @@ RUN set -eux; \
         "scipy>=1.11" \
         "pandas>=2.1" \
         "matplotlib>=3.8" \
-        "pillow>=10.0"; \
-    python3 -c "import ROOT, uproot, awkward, scipy, pandas, matplotlib, root_mcp; print('PyROOT version:', ROOT.gROOT.GetVersion())"; \
+        "pillow>=10.0" \
+        "pymupdf>=1.24"; \
+    python3 -c "import ROOT, uproot, awkward, scipy, pandas, matplotlib, root_mcp, pymupdf; print('PyROOT version:', ROOT.gROOT.GetVersion())"; \
     root-mcp --help >/dev/null
 
-# 3. 预装锁定的 DeepSeek Harness 运行时（供 OpenSandbox 容器内 Solver 直接执行）
+# 3. 预装锁定的 DeepSeek Harness 运行时（供 Harbor 容器内 Solver 直接执行）
 WORKDIR /opt/hep-runtime/deepseek-harness
 COPY runtime/deepseek-harness/package.json runtime/deepseek-harness/package-lock.json ./
-RUN NO_PROXY="*" HTTP_PROXY="" HTTPS_PROXY="" npm ci --omit=dev --registry=https://registry.npmmirror.com && ./node_modules/.bin/dsh --version
+RUN CI=true NO_PROXY="*" HTTP_PROXY="" HTTPS_PROXY="" npm ci --omit=dev --no-audit --no-fund --ignore-scripts --registry=https://registry.npmmirror.com && node ./node_modules/@deepseek-ai/dsh-subprocess-local/scripts/ensure-spawn-helper.mjs && ./node_modules/.bin/dsh --version
 COPY runtime/deepseek-harness/run_task.mjs runtime/deepseek-harness/research_services.mjs runtime/deepseek-harness/build_task_series.mjs ./
 RUN node --check /opt/hep-runtime/deepseek-harness/run_task.mjs
 
