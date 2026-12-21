@@ -190,10 +190,26 @@ async function main() {
 
   let eventCount = 0;
   let finalEvent = null;
+  let lastTurnEndReason = null;
+  let openTurnActivity = false;
   // 事件到达即落盘，长任务可以实时查看工具调用和当前进度。
   function recordEvent(event) {
     appendFileSync(eventsPath, `${JSON.stringify(event)}\n`, "utf8");
     eventCount += 1;
+    if (event.type === "status" && event.phase === "turn_start") {
+      openTurnActivity = false;
+    } else if (event.type === "status" && event.phase === "turn_end") {
+      lastTurnEndReason = event.reason || null;
+      openTurnActivity = false;
+    } else if (
+      (event.type === "status" && event.phase === "step_start")
+      || event.type === "tool_call"
+      || event.type === "text"
+      || event.type === "thinking"
+      || event.type === "error"
+    ) {
+      openTurnActivity = true;
+    }
     if (event.type === "final") finalEvent = event;
   }
   let stdoutBuffer = "";
@@ -222,16 +238,36 @@ async function main() {
     recordEvent(event);
   }
 
-  await writeFile(stderrPath, stderrChunks.join(""), "utf8");
-  const completed = exit.code === 0 && finalEvent?.reason?.kind === "completed";
+  const stderrText = stderrChunks.join("");
+  await writeFile(stderrPath, stderrText, "utf8");
+  // dsh-headless 在上一轮正常完成后，flush 阶段偶发追加 0 步空 turn_start，
+  // 导致 summarize() 清空 reason 并以空 stderr 退出码 1 结束；仅在严格无活动且前轮已 completed 时还原。
+  const emptyTrailingTurnAfterCompletion = (
+    exit.code === 1
+    && exit.signal === null
+    && stderrText.trim() === ""
+    && finalEvent?.reason == null
+    && typeof finalEvent?.text === "string"
+    && finalEvent.text.trim().length > 0
+    && lastTurnEndReason?.kind === "completed"
+    && !openTurnActivity
+  );
+  const effectiveReason = emptyTrailingTurnAfterCompletion
+    ? lastTurnEndReason
+    : (finalEvent?.reason || null);
+  const completed = (
+    (exit.code === 0 && finalEvent?.reason?.kind === "completed")
+    || emptyTrailingTurnAfterCompletion
+  );
   await writeResult(resultPath, {
     schema_version: "researchfactory.deepseek_harness_result.v1",
     status: completed ? "completed" : "failed",
     return_code: exit.code,
     signal: exit.signal,
     final_message: finalEvent?.text || "",
-    final_reason: finalEvent?.reason || null,
-    message: completed ? "" : stderrChunks.join("").slice(-2000),
+    final_reason: effectiveReason,
+    ...(emptyTrailingTurnAfterCompletion ? { recovered_empty_trailing_turn: true } : {}),
+    message: completed ? "" : stderrText.slice(-2000),
     event_count: eventCount,
     events_path: eventsPath,
     stderr_path: stderrPath,

@@ -8,6 +8,30 @@
         "text"
       ],
       "api": "openai-completions"
+    },
+    "gpt": {
+      "env_file": ".env.gpt",
+      "provider": "hep-local",
+      "input": [
+        "text"
+      ],
+      "api": "openai-completions"
+    },
+    "sage": {
+      "env_file": ".env.sage",
+      "provider": "hep-sage",
+      "input": [
+        "text"
+      ],
+      "api": "openai-completions"
+    },
+    "minimax": {
+      "env_file": ".env.minimax",
+      "provider": "hep-minimax",
+      "input": [
+        "text"
+      ],
+      "api": "anthropic-messages"
     }
   }
 }
