@@ -83,8 +83,11 @@ def build_request(job: TaskGenJob) -> dict[str, Any]:
         "max_turns": int(job.max_turns),
         "timeout_seconds": int(job.timeout),
         "runtime_profile": str(job.extra.get("runtime_profile") or "hep-rcb"),
+        "sandbox": str(job.extra.get("sandbox") or "local"),
         "research_services": bool(job.extra.get("research_services", False)),
         "delegate_task_series": bool(job.extra.get("delegate_task_series", False)),
+        "enable_root_mcp": bool(job.extra.get("enable_root_mcp", False)),
+        **({"permission_mode": str(job.extra["permission_mode"])} if job.extra.get("permission_mode") else {}),
         **({"submission_marker": job.extra["submission_marker"]} if job.extra.get("submission_marker") else {}),
         "harness_home": str(_runner_path().parents[2] / ".cache/deepseek-harness"),
         "metadata": {
@@ -158,7 +161,15 @@ class DeepSeekHarnessAgent(AgentAdapter):
                 meta={"dry_run": True, "request_path": str(request_path), "model": request["model"]},
             )
 
-        agent_result = self._execute(request, request_path, timeout=job.timeout)
+        sandbox_mode = str(request.get("sandbox") or "local").strip()
+        if sandbox_mode == "opensandbox":
+            from researchfactory.taskgen.agents.hep_opensandbox import run_in_opensandbox
+
+            agent_result = run_in_opensandbox(request, timeout=job.timeout)
+        elif sandbox_mode == "local":
+            agent_result = self._execute(request, request_path, timeout=job.timeout)
+        else:
+            raise ValueError(f"不支持的沙箱运行模式：{sandbox_mode!r}")
         if job.extra.get("trace_subdir") and (workspace / RESULT_NAME).is_file():
             (trace_dir / RESULT_NAME).write_bytes((workspace / RESULT_NAME).read_bytes())
         return agent_result
@@ -211,10 +222,18 @@ class DeepSeekHarnessAgent(AgentAdapter):
             raise FileExistsError(f"任务提交标记已存在：{submission}")
         deadline = started + timeout if timeout else None
         command = [_node_binary(), str(runner), "--request", str(request_path)]
+        venv_bin = str(Path(sys.executable).parent)
+        rf_src = str(_runner_path().parents[2] / "sources/ResearchFactory")
+        child_env = {
+            **os.environ,
+            "RESEARCHFACTORY_PYTHON": sys.executable,
+            "PATH": f"{venv_bin}{os.pathsep}{os.environ.get('PATH', '')}",
+            "PYTHONPATH": f"{rf_src}{os.pathsep}{os.environ['PYTHONPATH']}" if os.environ.get("PYTHONPATH") else rf_src,
+        }
         with subprocess.Popen(
             command,
             cwd=str(workspace),
-            env={**os.environ, "RESEARCHFACTORY_PYTHON": sys.executable},
+            env=child_env,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,

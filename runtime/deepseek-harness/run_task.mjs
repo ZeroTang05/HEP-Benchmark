@@ -103,7 +103,9 @@ async function main() {
   const localBin = join(dirname(fileURLToPath(import.meta.url)), "node_modules", ".bin", "dsh");
   const command = process.env.DEEPSEEK_HARNESS_BIN || localBin;
   const profile = process.env.DEEPSEEK_HARNESS_PROFILE || "headless";
-  const permissionMode = process.env.DEEPSEEK_HARNESS_PERMISSION_MODE || "workspace-write";
+  const permissionMode = String(
+    request.permission_mode || process.env.DEEPSEEK_HARNESS_PERMISSION_MODE || "workspace-write",
+  );
   const approvalPolicy = process.env.DEEPSEEK_HARNESS_APPROVAL_POLICY || "never";
   const provider = String(request.provider || process.env.DEEPSEEK_PROVIDER || "deepseek-official");
   const model = String(request.model || process.env.DEEPSEEK_MODEL || "");

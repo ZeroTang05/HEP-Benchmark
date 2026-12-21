@@ -28,9 +28,10 @@ SOLVER_POLICY = """Solve the scientific task in `task/task_info.json` using the 
 ## Read the task and submission contract
 
 Read the task and `output_contract.json` before starting. Use the staged materials
-under `task/` and the preinstalled tools in this workspace. Do not modify the inputs
-or contract, inspect parent directories, install packages, or access the network
-or hidden evaluation materials.
+under `task/` and the preinstalled tools in this sandboxed workspace (including the
+`mcp__root__*` CERN ROOT MCP tools and native `PyROOT` / `uproot` when working with
+`.root` inputs). Do not modify the inputs or contract, inspect parent directories,
+install packages, or access the network or hidden evaluation materials.
 
 For each entry in `required_outputs`, locate its destination inside `solution/`.
 A path starting with `solution/` is already relative to the workspace, so
@@ -114,15 +115,41 @@ def _cached_stage(root: Path, fingerprint: str) -> dict[str, Any] | None:
     return record
 
 
-def run_solver(task_root: Path, root: Path, *, model: str, timeout: int) -> dict[str, Any]:
-    """在独立目录中运行解题代理，只提供公开材料和提交格式。"""
+def _set_tree_readonly(paths: tuple[Path, ...], *, readonly: bool) -> None:
+    """在 Solver 执行期间锁定公开输入只读，防止模型误写临时文件到 task/，结束后恢复权限便于清理。"""
+    for target in paths:
+        if target.is_file():
+            os.chmod(target, 0o444 if readonly else 0o644)
+        elif target.is_dir():
+            # 设只读时先改文件再改子目录（自底向上），恢复写权限时先改父目录再改文件（自顶向下）。
+            entries = sorted(target.rglob("*"), key=lambda p: len(p.parts), reverse=readonly)
+            ordered = [*entries, target] if readonly else [target, *entries]
+            for item in ordered:
+                if item.is_symlink():
+                    continue
+                if item.is_dir():
+                    os.chmod(item, 0o555 if readonly else 0o755)
+                elif item.is_file():
+                    os.chmod(item, 0o444 if readonly else 0o644)
+
+
+def run_solver(
+    task_root: Path,
+    root: Path,
+    *,
+    model: str,
+    timeout: int,
+    sandbox: str | None = None,
+) -> dict[str, Any]:
+    """在强隔离沙箱或独立目录中运行解题代理，只提供公开材料和提交格式。"""
+    effective_sandbox = (sandbox or os.environ.get("HEP_SOLVER_SANDBOX") or "opensandbox").strip()
     contract = public_output_contract(task_root)
     public_hash = Cache.key(
         sha256_file(task_root / "task_info.json"),
         tree_digest(task_root / "data"), tree_digest(task_root / "related_work"),
     )
     fingerprint = Cache.key(
-        "hep_solver.v2", public_hash, contract, SOLVER_POLICY, model,
+        "hep_solver.v3", effective_sandbox, public_hash, contract, SOLVER_POLICY, model,
         os.environ.get("DEEPSEEK_PROVIDER"), os.environ.get("DEEPSEEK_BASE_URL"),
     )
     cached = _cached_stage(root, fingerprint)
@@ -132,22 +159,32 @@ def run_solver(task_root: Path, root: Path, *, model: str, timeout: int) -> dict
     workspace.mkdir(parents=True)
     public = workspace / "task"
     CONTRACT.export_public(task_root, public)
-    atomic_write_json(workspace / "output_contract.json", contract)
+    contract_path = workspace / "output_contract.json"
+    atomic_write_json(contract_path, contract)
     output = workspace / "solution"
     output.mkdir()
-    immutable = Cache.key(tree_digest(public), sha256_file(workspace / "output_contract.json"))
-    atomic_write_json(root / "_meta.json", {"status": "running", "input_fingerprint": fingerprint, "workspace": str(workspace)})
-    result = get_agent("deepseek_harness").generate(TaskGenJob(
-        target={"target_id": "public-hep-task"}, workspace=workspace,
-        prompt=SOLVER_POLICY, task_type="hep_solver", model=model,
-        max_turns=120, timeout=timeout,
-    ))
+    immutable = Cache.key(tree_digest(public), sha256_file(contract_path))
+    atomic_write_json(
+        root / "_meta.json",
+        {"status": "running", "input_fingerprint": fingerprint, "workspace": str(workspace), "sandbox": effective_sandbox},
+    )
+    _set_tree_readonly((public, contract_path), readonly=True)
+    try:
+        result = get_agent("deepseek_harness").generate(TaskGenJob(
+            target={"target_id": "public-hep-task"}, workspace=workspace,
+            prompt=SOLVER_POLICY, task_type="hep_solver", model=model,
+            max_turns=120, timeout=timeout,
+            extra={"enable_root_mcp": True, "sandbox": effective_sandbox},
+        ))
+    finally:
+        _set_tree_readonly((public, contract_path), readonly=False)
     if not result.ok:
         raise RuntimeError(f"Solver 运行失败：{result.status}: {result.message}")
     if immutable != Cache.key(tree_digest(public), sha256_file(workspace / "output_contract.json")):
         raise ValueError("Solver 修改了公开输入或提交格式")
     record = {
         "status": "ok", "input_fingerprint": fingerprint, "workspace": str(workspace),
+        "sandbox": effective_sandbox,
         "artifacts": str(output), "artifacts_sha256": tree_digest(output),
         "model": model, "duration_s": result.duration_s,
         "event_count": result.meta["result"]["event_count"],
@@ -253,10 +290,15 @@ def main() -> int:
         write_batch_report(args.output_root / "batch_report.json", report)
 
     write_report()
-    for task in tasks:
-        run_assessment(task, args.output_root, model=args.model, solver_timeout=args.solver_timeout, judge_timeout=args.judge_timeout)
-        record_phase(args.output_root, "report", task.parent.name)
-        write_report()
+    try:
+        for task in tasks:
+            run_assessment(task, args.output_root, model=args.model, solver_timeout=args.solver_timeout, judge_timeout=args.judge_timeout)
+            record_phase(args.output_root, "report", task.parent.name)
+            write_report()
+    finally:
+        from researchfactory.taskgen.agents.hep_opensandbox import shutdown_opensandbox_server
+
+        shutdown_opensandbox_server()
     state_path = args.output_root / "workflow_state.json"
     state = json.loads(state_path.read_text(encoding="utf-8"))
     state.update(status="completed", current_stage=None, current_task=None)

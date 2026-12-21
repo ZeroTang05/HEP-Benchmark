@@ -42,7 +42,22 @@ def test_build_request_preserves_runtime_boundary(tmp_path: Path) -> None:
     assert request["trace_dir"].endswith("/workspace/agent_trace")
     assert request["metadata"]["target"]["experiment"] == "AMS-02"
     assert request["research_services"] is False
+    assert request["enable_root_mcp"] is False
+    assert request["sandbox"] == "local"
     assert request["harness_home"].endswith("/.cache/deepseek-harness")
+
+
+def test_build_request_enables_root_mcp_and_opensandbox_mode(tmp_path: Path) -> None:
+    job = _job(tmp_path)
+    job.extra["enable_root_mcp"] = True
+    job.extra["sandbox"] = "opensandbox"
+    job.extra["permission_mode"] = "danger-full-access"
+
+    request = build_request(job)
+
+    assert request["enable_root_mcp"] is True
+    assert request["sandbox"] == "opensandbox"
+    assert request["permission_mode"] == "danger-full-access"
 
 
 def test_research_services_require_explicit_job_permission(tmp_path: Path) -> None:
