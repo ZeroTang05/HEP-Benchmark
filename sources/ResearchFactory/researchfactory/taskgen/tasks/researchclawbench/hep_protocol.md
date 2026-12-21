@@ -1,12 +1,19 @@
 # HEP package protocol
 
-Read `_paper_cache/README.md` and `_paper_cache/index.json` first. Use the
-official raw CSVs listed there as the primary measurement sources. Their headers
-already contain the column names and units. Parse them with `pandas.read_csv`
-or Python's `csv` module. Strip surrounding whitespace from headers when
-reading and use those names in metadata. Keep the numeric values and uncertainties.
-Use extracted PDF tables and page images for cross-checking. Do not transcribe
-PDF tables or create regular-expression parsers when an official CSV is present.
+Read `_paper_cache/README.md` and `_paper_cache/index.json` first. When official
+`.root` measurement or event files are listed there, prioritize building tasks
+with native CERN ROOT inputs (`task/data/*.root`) using the pre-mounted
+`mcp__root__*` MCP tools (including `inspect_file`, `list_branches`,
+`read_branches`, and native PyROOT `run_root_code`, `run_rdataframe`,
+`run_root_macro`). Keep Solver-visible data in `.root` format (`TTree`, `TH1`,
+or `TGraph` objects; strip only answer-leaking derived branches/objects via
+PyROOT when a question asks the Solver to derive them) and never flatten a
+`.root` task input down to CSV. When only official raw CSVs are available, parse
+them with `pandas.read_csv` or Python's `csv` module, strip surrounding
+whitespace from headers, and keep numeric values and uncertainties. Use
+extracted PDF tables and page images for cross-checking. Do not transcribe PDF
+tables or create regular-expression parsers when an official `.root` or `.csv`
+file is present.
 
 ## Exact measurement metadata shape
 
@@ -49,6 +56,19 @@ column names identifying that group, e.g. `["begin date", "end date"]`.
 Bins must remain ordered and non-overlapping within each group. To match
 two tables, use the window columns and both bin edges as join keys.
 The other supported missing-value policy is `null_is_missing`.
+For `.root` files under `task/data/`, `hep_data_metadata.v1` supports optional
+`"root_object"` naming the target `TTree`, `TH1`, or `TGraph` inside the ROOT
+file:
+- Binned `.root` data (`value.quantity_type: "differential"`): works with a
+  `TTree` (branch names as columns), a multi-`TGraph` column collection (each
+  `TGraph` key as a column of `fY` values), a single `TGraphErrors` /
+  `TGraphAsymmErrors` (`fX`, `fY`, `bin_low`, `bin_high`, `fEY`, `fEYlow`,
+  `fEYhigh`), or `TH1` histograms (`bin_low`, `bin_high`, `bin_center`,
+  `<hist_name>`, `<hist_name>_err`).
+- Unbinned event-level `.root` trees (`value.quantity_type: "event_level"`):
+  set `"root_object"` to the `TTree` name, `independent_variable.binning` to
+  `"unbinned"` (or `"bin_edges"` / `"bin_centers"`), and `"uncertainties": []`
+  when statistical errors come from event counts.
 Do not invent bin-to-bin or cross-species covariance. State an approximation
 explicitly when the released tables do not provide it.
 

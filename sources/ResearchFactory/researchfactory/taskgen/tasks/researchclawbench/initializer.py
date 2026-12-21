@@ -177,7 +177,7 @@ class ResearchClawBenchTaskType(TaskType):
             if uses_series(target):
                 files.extend((PLAYBOOK, CHILD_BRIEF))
         return {"instructions": [path.read_text(encoding="utf-8") for path in files],
-                "policy": "hep_paper_series.v3", "prompt": build_entry_prompt(target)}
+                "policy": "hep_paper_series.v4_root_mcp", "prompt": build_entry_prompt(target)}
 
     def target_id(self, target: dict) -> str:
         return str(target.get("paper_id") or "")
@@ -251,8 +251,10 @@ class ResearchClawBenchTaskType(TaskType):
             prompt=protocol_instruction + build_entry_prompt(target) + (
                 "\nThe complete paper has already been preprocessed. Read `_paper_cache/index.json`, "
                 "`_paper_cache/README.md`, `_paper_cache/main/paper.md` and the supplements relevant to the investigation. "
-                "For calculations, use official raw CSV files directly with pandas or csv; "
-                "do not write regex parsers for extracted PDF tables. "
+                "When `_paper_cache/sources/` contains official `.root` files, prioritize building tasks around real `.root` "
+                "inputs under `task/data/*.root` using the `mcp__root__*` tools (including PyROOT `run_root_code` / `run_rdataframe`), "
+                "keeping Solver inputs in `.root` format rather than flattening them to CSV; otherwise use official raw CSV files directly. "
+                "Do not write regex parsers for extracted PDF tables. "
                 "Reuse the staged reference figures under `task/target_study/images/` and consult the prior-paper "
                 "candidates in `_paper_cache/related_candidates.json`. Do not re-download or re-extract an available source. "
                 "The whole `_paper_cache/` directory is private Builder/Reviewer material; keep it out of public inputs.\n"
@@ -264,6 +266,7 @@ class ResearchClawBenchTaskType(TaskType):
                 "skill_path": str(skill_src), "skill_dir": str(skill_dir),
                 "research_services": is_hep_target(target),
                 "delegate_task_series": series,
+                "enable_root_mcp": is_hep_target(target),
             },
         )
 

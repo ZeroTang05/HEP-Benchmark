@@ -123,7 +123,11 @@ Check the physical constraints relevant to the selected decision:
   widths for differential fluxes. Check actual columns and representative
   rows, including positivity for log fits, when a task requires computation.
   Use the official tables and distinguish released measurements from the
-  derived answer. A released ratio can be used as input for a shape fit and
+  derived answer. When `_paper_cache/sources/` contains official `.root` files,
+  prefer questions whose `public_context` stages `.root` files under
+  `task/data/*.root` (processed via `mcp__root__*` / PyROOT without prescribing
+  specific libraries to the Solver) rather than falling back to CSV copies.
+  A released ratio can be used as input for a shape fit and
   must be private if the task asks to reconstruct it.
 - Trace shared measurements and shared uncertainty in ratios, joint fits and
   normalization. Use released covariances where available and document any

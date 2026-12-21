@@ -142,12 +142,16 @@ building a task. A missing dependency must be reported at the point where it is
 needed so the pilot can be fixed at the environment level.
 
 When `_paper_cache/` is present, start with its index, extracted Markdown and
-official measurement files. Inspect page images or staged reference figures
+official measurement files. When official `.root` files are staged in
+`_paper_cache/sources/`, inspect and process them with the `mcp__root__*` tools
+(including PyROOT `run_root_code` / `run_rdataframe`) and keep Solver inputs as
+`task/data/*.root` files (with `.metadata.json` and `source_provenance.json`
+sidecars) rather than converting `.root` files into CSVs. Inspect page images or staged reference figures
 only when required by a selected figure task. Reuse these assets. Check the
 private `_paper_cache/related_candidates.json` for a matching prior PDF after searching.
-Keep `_paper_cache/` private. For quantitative inputs, prefer the official raw
-measurement tables to values read from a plotted curve. Retain the raw source URL
-and hash when preparing a measurement table and its metadata.
+Keep `_paper_cache/` private. For quantitative inputs, prefer official `.root`
+or raw measurement tables to values read from a plotted curve. Retain the raw source URL
+and hash when preparing a measurement input and its metadata.
 
 The metadata sidecar must use schema
 `researchfactory.hep_data_metadata.v1` and declare the observable, independent

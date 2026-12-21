@@ -323,6 +323,7 @@ class ResearchClawBenchReviewType(ReviewType):
                 "phase": "review",
                 "source_workspace": str(source_workspace),
                 "review_report": str(_report_path(task_root)),
+                "enable_root_mcp": True,
             },
         )
 
@@ -364,6 +365,7 @@ class ResearchClawBenchReviewType(ReviewType):
                 "trace_subdir": "triage",
                 "source_workspace": str(source_workspace),
                 "review_report": str(_report_path(task_root)),
+                "enable_root_mcp": True,
             },
         )
 
@@ -411,6 +413,7 @@ class ResearchClawBenchReviewType(ReviewType):
                 "phase": "review",
                 "source_workspace": str(source_workspace),
                 "review_report": str(_report_path(task_root)),
+                "enable_root_mcp": True,
             },
         )
 
@@ -440,10 +443,10 @@ class ResearchClawBenchReviewType(ReviewType):
             return False, f"triage_pass_modified_files:{','.join(modified[:5])}", True
 
         if decision == "minor_fix":
-            # 禁止 minor_fix 改动原始 CSV、package_contract.json 或已有 reference.json 数值。
+            # 禁止 minor_fix 改动原始数据文件（CSV/TSV/ROOT）、package_contract.json 或已有 reference.json 数值。
             protected_touched = [
                 rel for rel in modified
-                if (rel.startswith("data/") and rel.endswith(".csv"))
+                if (rel.startswith("data/") and rel.endswith((".csv", ".tsv", ".root")))
                 or rel == f"target_study/{PACKAGE_METADATA}"
             ]
             if protected_touched:

@@ -536,6 +536,7 @@ def run_hep_judge(
     )
     deterministic = _read_json(staged.evaluation_path)
     prompt = build_judge_prompt(task_id=task_root.name, input_data=staged)
+    has_root_data = (task_root / "data").is_dir() and any((task_root / "data").rglob("*.root"))
     job = TaskGenJob(
         target={"target_id": task_root.name},
         workspace=workspace,
@@ -546,7 +547,7 @@ def run_hep_judge(
         max_turns=80,
         timeout=timeout,
         dry_run=dry_run,
-        extra={"runtime_profile": "hep-rcb"},
+        extra={"runtime_profile": "hep-rcb", "enable_root_mcp": has_root_data},
     )
     result = get_agent(agent_name).generate(job)
     if result.ok and not dry_run:

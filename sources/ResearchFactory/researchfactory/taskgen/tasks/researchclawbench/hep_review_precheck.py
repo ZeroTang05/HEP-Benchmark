@@ -26,7 +26,10 @@ PRECHECK_SCHEMA = "researchfactory.hep_review_precheck.v1"
 
 # 与 scripts/audit_hep_tasks.py 对齐的静态题面与评分风险正则。
 _STEP_LIST_RE = re.compile(r"(?:^|\n)\s*1\.\s+.+\n\s*2\.\s+.+\n\s*3\.\s+", re.MULTILINE)
-_LIB_PRESCRIPTION_RE = re.compile(r"\b(?:pandas|numpy|scipy|python'?s\s+csv\s+module)\b", re.IGNORECASE)
+_LIB_PRESCRIPTION_RE = re.compile(
+    r"\b(?:pandas|numpy|scipy|uproot|pyroot|python'?s\s+csv\s+module)\b",
+    re.IGNORECASE,
+)
 _EXACT_ROW_COUNT_RE = re.compile(r"\b(?:select|keep|use)\s+(?:the\s+)?\d+\s+(?:bins|rows|points)\b", re.IGNORECASE)
 _ERROR_FORMULA_RE = re.compile(r"(?:subtracted\s+in\s+quadrature|combine\s+.*in\s+quadrature|sqrt\()", re.IGNORECASE)
 _STAT_SPOILER_RE = re.compile(
@@ -59,7 +62,14 @@ def _check_provenance_and_data(
     """校验数据文件 SHA-256、与官方缓存字节一致性及公开溯源中的答卷页面链接。"""
     hard: list[dict[str, Any]] = []
     advisory: list[dict[str, Any]] = []
-    facts: dict[str, Any] = {"csv_files": 0, "csv_hash_verified": 0, "csv_cache_matched": 0}
+    facts: dict[str, Any] = {
+        "csv_files": 0,
+        "csv_hash_verified": 0,
+        "csv_cache_matched": 0,
+        "root_files": 0,
+        "root_hash_verified": 0,
+        "root_cache_matched": 0,
+    }
 
     data_dir = task_root / "data"
     if not data_dir.is_dir():
@@ -86,14 +96,21 @@ def _check_provenance_and_data(
                     "message": f"source_url 指向可能含结论的出版物页面而非纯数据直链：{url}",
                 })
 
-    for csv_path in sorted(data_dir.glob("*.csv")):
-        facts["csv_files"] += 1
-        actual_sha = _sha256_file(csv_path)
-        rel_with_data = f"data/{csv_path.name}"
-        entry = prov_entries.get(rel_with_data) or prov_entries.get(csv_path.name)
+    data_files = sorted(
+        p for p in data_dir.rglob("*")
+        if p.is_file() and p.suffix.lower() in {".csv", ".tsv", ".root"}
+    )
+    for data_file in data_files:
+        is_root = data_file.suffix.lower() == ".root"
+        prefix = "root" if is_root else "csv"
+        facts[f"{prefix}_files"] += 1
+        actual_sha = _sha256_file(data_file)
+        rel_in_data = data_file.relative_to(data_dir).as_posix()
+        rel_with_data = f"data/{rel_in_data}"
+        entry = prov_entries.get(rel_with_data) or prov_entries.get(rel_in_data)
         if entry is None:
             hard.append({
-                "code": "provenance_missing_csv",
+                "code": "provenance_missing_data" if is_root else "provenance_missing_csv",
                 "location": rel_with_data,
                 "message": f"source_provenance.json 缺少数据文件记录：{rel_with_data}",
             })
@@ -101,17 +118,17 @@ def _check_provenance_and_data(
             hard.append({
                 "code": "provenance_sha256_mismatch",
                 "location": rel_with_data,
-                "message": f"数据文件 SHA-256 与 source_provenance.json 不一致：{csv_path.name}",
+                "message": f"数据文件 SHA-256 与 source_provenance.json 不一致：{rel_in_data}",
             })
         else:
-            facts["csv_hash_verified"] += 1
+            facts[f"{prefix}_hash_verified"] += 1
         if cache_hashes and actual_sha in cache_hashes:
-            facts["csv_cache_matched"] += 1
+            facts[f"{prefix}_cache_matched"] += 1
         elif cache_hashes:
             advisory.append({
-                "code": "csv_not_byte_identical_to_cache",
+                "code": "root_not_byte_identical_to_cache" if is_root else "csv_not_byte_identical_to_cache",
                 "location": rel_with_data,
-                "message": f"数据文件 {csv_path.name} 与 _paper_cache/sources/ 原始字节不同（可能做了裁切或投影），需核查转换正确性。",
+                "message": f"数据文件 {rel_in_data} 与 _paper_cache/sources/ 原始字节不同（可能做了裁切或对象筛选），需核查转换正确性。",
             })
     return hard, advisory, facts
 
@@ -203,6 +220,25 @@ def _check_evaluator_and_reference(
                         timeout=script_timeout,
                         check=False,
                     )
+                    if (
+                        proc.returncode != 0
+                        and "No module named 'ROOT'" in (proc.stderr or "")
+                        and shutil.which("docker")
+                    ):
+                        import os as _os
+
+                        image = (_os.environ.get("HEP_ROOT_SANDBOX_IMAGE") or "hep-root-sandbox:latest").strip()
+                        proc = subprocess.run(
+                            [
+                                "docker", "run", "--rm", "--network", "none",
+                                "-v", f"{tmp_task}:/work", "-w", "/work",
+                                image, "python3", f"target_study/evaluator/{script.name}",
+                            ],
+                            capture_output=True,
+                            text=True,
+                            timeout=script_timeout,
+                            check=False,
+                        )
                 except subprocess.TimeoutExpired:
                     hard.append({
                         "code": "reference_script_timeout",

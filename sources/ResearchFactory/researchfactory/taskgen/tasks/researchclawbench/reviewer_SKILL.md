@@ -11,7 +11,7 @@ selected Agent Runtime. Base findings and repairs on traceable evidence.
 If `review_precheck.json` or `review_triage.json` is present at the workspace root,
 read them first:
 - Reuse already verified deterministic facts in `review_precheck.json` (such as CSV
-  SHA-256 verification and cache matches) instead of repeating boilerplate checks.
+  or `.root` SHA-256 verification and cache matches) instead of repeating boilerplate checks.
 - Focus your deep verification and repairs directly on the concrete `hard_issues`,
   `advisory_flags`, and `escalation_reasons` flagged upstream while still confirming
   the scientific validity of the package.
@@ -33,11 +33,13 @@ Read `task_info.json`, `data/`, and `related_work/` as the Solver's complete
 input. Check that they support independent end-to-end work under the stated
 constraints without leaking procedural walkthroughs or scored conclusions:
 - Flag and strip numbered step-by-step coding recipes, prescribed libraries
-  (such as `pandas`/`csv`), exact post-filter row counts, explicit algebraic
+  (such as `pandas`/`csv`/`uproot`/`pyroot`), exact post-filter row counts, explicit algebraic
   error-combination formulas, and pre-stated statistical caveats that the
   rubric evaluates, while preserving necessary experimental conventions
-  (model definition, nominal range, unrecorded correlated-error footnotes) and
-  the output contract.
+  (model definition, nominal range, ROOT object/branch conventions, unrecorded correlated-error footnotes) and
+  the output contract. When `task/data/` uses `.root` files, use `mcp__root__*`
+  tools to verify object structure, binning, values, and uncertainties against
+  `_paper_cache/` and ensure `.root` inputs remain in native ROOT format.
 - Check granularity alignment: every distinction required by the rubric (for
   example, experiment-by-experiment ranges) must be genuinely supported by the
   public context or `related_work/`; repair mismatched rubric or context so a

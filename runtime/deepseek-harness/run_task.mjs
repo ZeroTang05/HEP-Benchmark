@@ -5,10 +5,13 @@
  */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { appendFileSync } from "node:fs";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import process from "node:process";
+
+const requireFromHere = createRequire(import.meta.url);
 
 function argumentValue(argv, name) {
   const index = argv.indexOf(name);
@@ -24,6 +27,61 @@ async function writeResult(path, result) {
 
 function yamlString(value) {
   return JSON.stringify(String(value ?? ""));
+}
+
+/** 检查当前环境 PATH 中是否存在可执行的命令。 */
+function hasExecutable(binary, probeArg = "--version") {
+  try {
+    execFileSync(binary, [probeArg], { stdio: "ignore", timeout: 5000 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 解析 root-mcp 的 stdio 启动参数：
+ * 1. 容器内（已具备原生 root-config 与 root-mcp）直接启动进程；
+ * 2. 宿主机（如 macOS 无原生 PyROOT）通过预构建的 hep-root-sandbox 镜像以无网络 stdio 容器方式启动，
+ *    保持工作区绝对路径一致，镜像缺失时立即 fast-fail。
+ */
+function resolveRootMcpSpawn(workspace) {
+  const mcpArgs = [
+    "--data-path", workspace,
+    "--allowed-root", workspace,
+    "--allowed-root", "/tmp",
+    "--export-path", "/tmp/root_mcp_output",
+    "--root-workdir", "/tmp/root_mcp_native",
+    "--root-timeout", "150",
+    "--log-level", "ERROR",
+    "--no-allow-remote",
+    "--enable-root",
+  ];
+  if (hasExecutable("root-config", "--version") && hasExecutable("root-mcp", "--help")) {
+    return { command: "root-mcp", args: mcpArgs };
+  }
+  const image = (process.env.HEP_ROOT_SANDBOX_IMAGE || "hep-root-sandbox:latest").trim();
+  try {
+    execFileSync("docker", ["image", "inspect", image], { stdio: "ignore", timeout: 8000 });
+  } catch (error) {
+    throw new Error(
+      `enable_root_mcp requires native CERN ROOT + root-mcp or Docker image ${image}; `
+      + `build it first with: docker build -t ${image} runtime/root-sandbox`,
+      { cause: error },
+    );
+  }
+  return {
+    command: "docker",
+    args: [
+      "run", "--rm", "-i",
+      "--network", "none",
+      "-v", `${workspace}:${workspace}`,
+      "-w", workspace,
+      image,
+      "root-mcp",
+      ...mcpArgs,
+    ],
+  };
 }
 
 async function main() {
@@ -154,6 +212,23 @@ async function main() {
     patchLines.push(
       "- insert:", "    - id: hep-build-task-series",
       `      name: ${yamlString(join(dirname(fileURLToPath(import.meta.url)), "build_task_series.mjs"))}`,
+    );
+  }
+  if (request.enable_root_mcp === true) {
+    const mcpClientEntry = requireFromHere.resolve("@deepseek-ai/dsh-mcp-client");
+    const rootSpawn = resolveRootMcpSpawn(workspace);
+    patchLines.push(
+      "- insert:",
+      "    - id: hep-root-mcp",
+      `      name: ${yamlString(mcpClientEntry)}`,
+      "      config:",
+      '        transport: "stdio"',
+      '        serverName: "root"',
+      `        command: ${yamlString(rootSpawn.command)}`,
+      `        args: ${JSON.stringify(rootSpawn.args)}`,
+      `        cwd: ${yamlString(workspace)}`,
+      "        toolCallTimeoutMs: 180000",
+      "        failOnStartupError: true",
     );
   }
   await writeFile(patchPath, patchLines.join("\n") + "\n", "utf8");

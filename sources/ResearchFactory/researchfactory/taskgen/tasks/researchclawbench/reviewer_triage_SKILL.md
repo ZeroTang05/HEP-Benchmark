@@ -20,7 +20,7 @@ Start with these files in the workspace:
 3. `task/task_info.json`
 4. `task/target_study/checklist.json`
 5. `task/target_study/evaluator/schema.json` and `task/target_study/evaluator/reference.json`
-6. `task/related_work/references.json` and `task/data/*.json` (metadata/provenance sidecars; inspect only headers of `task/data/*.csv` when needed).
+6. `task/related_work/references.json` and `task/data/*.json` (metadata/provenance sidecars; inspect headers of `task/data/*.csv` or inspect `task/data/*.root` via `mcp__root__inspect_file` / `mcp__root__list_branches` when needed).
 
 Do **not** read the full `target_study/paper.pdf` or rewrite numerical fitting scripts during triage.
 If verifying an issue requires reading the target paper body or recomputing reference numbers,
@@ -83,7 +83,7 @@ Examples allowed in `minor_fix`:
 - Stripping an obvious prescribed library name or procedural numbering without changing the physics.
 
 **Strict rules for `minor_fix`**:
-- Never alter `task/data/*.csv`, `task/target_study/package_contract.json`, or numeric values in
+- Never alter `task/data/*.csv`, `task/data/*.tsv`, `task/data/*.root`, `task/target_study/package_contract.json`, or numeric values in
   `task/target_study/evaluator/reference.json`.
 - After applying the minimal patch, run the package validation command from `_protocol/hep_protocol.md`.
   If validation reports an error, diagnose and fix it and rerun until `valid: true` with zero errors.

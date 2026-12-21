@@ -28,9 +28,17 @@ A purely qualitative task may keep `data: []` with the real scientific context
 in the task description and the supporting literature in `related_work/`.
 
 When calculation needs measurements, use the actual files named in the plan
-from `../../_paper_cache/`. Check its `index.json`, use pandas or Python's
-`csv` module on the official files while building the reference, and preserve
-units and uncertainties. Search for relevant prior work and save a useful open
+from `../../_paper_cache/`. Check its `index.json`: when official `.root` files
+are available, use the `mcp__root__*` tools (including PyROOT `run_root_code` /
+`run_rdataframe`) to inspect and process them, stage `.root` data directly under
+`task/data/*.root` (removing only answer-leaking objects/branches via PyROOT
+when required, never pre-converting `.root` inputs to `.csv`), and compute your
+hidden reference values from the staged `.root` inputs; when only official CSVs
+exist, use pandas or Python's `csv` module and preserve units and uncertainties.
+Do not prescribe specific libraries (`pandas`, `uproot`, `pyroot`, `csv`) in the
+public `task_info.json` prompt—only describe the staged file path, ROOT object
+or column semantics that cannot be guessed, physical conventions, and required
+outputs. Search for relevant prior work and save a useful open
 PDF with `add_related_pdf`, or reuse a matching cached candidate. Record the
 sources and their purposes in `task/related_work/references.json`. Check that
 neither the context nor a supporting document gives away the assessed decision

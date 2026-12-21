@@ -14,12 +14,17 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
 
+import numpy as np
+import uproot
+
 
 HEP_DATA_CONTRACT_VERSION = "v1"
 HEP_METADATA_SCHEMA = "researchfactory.hep_data_metadata.v1"
 HEP_PROVENANCE_SCHEMA = "researchfactory.hep_source_provenance.v1"
 _SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
+_ALLOWED_DATA_SUFFIXES = {".csv", ".tsv", ".root"}
 _ALLOWED_BINNING = {"bin_edges", "bin_centers"}
+_ALLOWED_ROOT_EVENT_BINNING = {"bin_edges", "bin_centers", "unbinned"}
 _ALLOWED_MISSING_POLICIES = {"blank_is_missing", "null_is_missing"}
 _ALLOWED_SOURCE_TYPES = {
     "measurement_input",
@@ -163,6 +168,214 @@ def _read_table(path: Path, result: HepValidationResult) -> tuple[list[str], lis
     return headers, rows
 
 
+def _format_root_scalar(value: Any) -> str:
+    """将 ROOT/NumPy 标量格式化为表格校验所需的字符串单元，NaN 视为空值。"""
+    if value is None:
+        return ""
+    if isinstance(value, (bytes, bytearray)):
+        return value.decode("utf-8", errors="replace").strip()
+    if isinstance(value, str):
+        return value.strip()
+    if isinstance(value, (bool, np.bool_)):
+        return "1" if bool(value) else "0"
+    if isinstance(value, (int, np.integer)):
+        return str(int(value))
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return str(value).strip()
+    if math.isnan(num):
+        return ""
+    return f"{num:.15g}"
+
+
+def _columns_to_rows(columns: dict[str, np.ndarray], path: Path, result: HepValidationResult) -> tuple[list[str], list[dict[str, str]]]:
+    """将等长的一维列数组字典转换为行字典列表，供统一分箱与不确定度校验器复用。"""
+    headers = list(columns.keys())
+    if not headers:
+        result.error("hep_root_empty", f"{path.name} contains no extractable columns")
+        return [], []
+    lengths = {name: int(arr.shape[0]) for name, arr in columns.items()}
+    unique_lengths = set(lengths.values())
+    if len(unique_lengths) != 1:
+        result.error("hep_root_column_length", f"{path.name} ROOT columns have mismatched lengths: {lengths}")
+        return [], []
+    row_count = next(iter(unique_lengths))
+    rows = [
+        {name: _format_root_scalar(columns[name][idx]) for name in headers}
+        for idx in range(row_count)
+    ]
+    return headers, rows
+
+
+def _extract_tgraph_columns(obj: Any) -> dict[str, np.ndarray]:
+    """提取单个 TGraph / TGraphErrors / TGraphAsymmErrors 对象的坐标与误差列。"""
+    fx = np.asarray(obj.member("fX"), dtype=float)
+    fy = np.asarray(obj.member("fY"), dtype=float)
+    cols: dict[str, np.ndarray] = {"fX": fx, "fY": fy, "bin_center": fx, "value": fy}
+    for member_name in ("fEX", "fEY", "fEXlow", "fEXhigh", "fEYlow", "fEYhigh"):
+        if obj.has_member(member_name):
+            cols[member_name] = np.asarray(obj.member(member_name), dtype=float)
+    if "fEXlow" in cols and "fEXhigh" in cols:
+        cols["bin_low"] = fx - cols["fEXlow"]
+        cols["bin_high"] = fx + cols["fEXhigh"]
+    elif "fEX" in cols:
+        cols["bin_low"] = fx - cols["fEX"]
+        cols["bin_high"] = fx + cols["fEX"]
+    return cols
+
+
+def _extract_th1_columns(primary_name: str, primary: Any, siblings: dict[str, Any]) -> dict[str, np.ndarray]:
+    """提取 TH1 一维直方图及其同分箱伴随直方图的分箱边界、中心、数值与方差误差列。"""
+    edges = np.asarray(primary.axis().edges(), dtype=float)
+    centers = np.asarray(primary.axis().centers(), dtype=float)
+    values = np.asarray(primary.values(), dtype=float)
+    variances = primary.variances()
+    errors = np.sqrt(np.maximum(np.asarray(variances, dtype=float), 0.0)) if variances is not None else np.zeros_like(values)
+    cols: dict[str, np.ndarray] = {
+        "bin_low": edges[:-1],
+        "bin_high": edges[1:],
+        "bin_center": centers,
+        "value": values,
+        "error": errors,
+        primary_name: values,
+        f"{primary_name}_err": errors,
+    }
+    for name, hist in siblings.items():
+        if name == primary_name:
+            continue
+        sib_vals = np.asarray(hist.values(), dtype=float)
+        if sib_vals.shape == values.shape:
+            sib_var = hist.variances()
+            sib_err = np.sqrt(np.maximum(np.asarray(sib_var, dtype=float), 0.0)) if sib_var is not None else np.zeros_like(sib_vals)
+            cols[name] = sib_vals
+            cols[f"{name}_err"] = sib_err
+    return cols
+
+
+def _read_root_data(
+    path: Path,
+    metadata: dict[str, Any],
+    result: HepValidationResult,
+) -> tuple[list[str], list[dict[str, str]], bool]:
+    """使用 uproot 解析 .root 数据文件（支持 TTree/RNTuple、TH1 直方图、单 TGraph 与多列 TGraph 集合）。
+
+    返回 (headers, rows, skip_binned_table_check)。当 quantity_type == 'event_level' 时，
+    完成分支存在性与非空事例数校验后返回 skip_binned_table_check=True。
+    """
+    try:
+        root_file = uproot.open(path)
+    except Exception as exc:  # noqa: BLE001 - uproot 对损坏或非法二进制可能抛出多种异常
+        result.error("hep_root_parse", f"cannot parse ROOT file {path.name}: {exc}")
+        return [], [], True
+
+    with root_file:
+        keys: list[str] = []
+        for raw_key in root_file.keys(cycle=False):
+            clean = str(raw_key)
+            if clean not in keys:
+                keys.append(clean)
+        if not keys:
+            result.error("hep_root_empty", f"{path.name} contains no ROOT objects")
+            return [], [], True
+
+        objects = {key: root_file[key] for key in keys}
+        explicit_name = str(metadata.get("root_object") or "").strip()
+        value_spec = metadata.get("value") if isinstance(metadata.get("value"), dict) else {}
+        quantity_type = str(value_spec.get("quantity_type") or "").strip()
+        value_col = str(value_spec.get("column") or "").strip()
+
+        def _handle_tree(tree_obj: Any) -> tuple[list[str], list[dict[str, str]], bool]:
+            branch_names = [str(b) for b in tree_obj.keys()]
+            if not branch_names:
+                result.error("hep_root_empty", f"{path.name} TTree has no branches")
+                return [], [], True
+            if int(tree_obj.num_entries) <= 0:
+                result.error("hep_root_empty", f"{path.name} TTree has zero entries")
+                return [], [], True
+            if quantity_type == "event_level":
+                required_branches = [b for b in [value_col] if b]
+                indep = metadata.get("independent_variable")
+                if isinstance(indep, dict) and isinstance(indep.get("columns"), dict):
+                    required_branches.extend(
+                        str(v).strip() for v in indep["columns"].values() if str(v or "").strip()
+                    )
+                for branch in required_branches:
+                    if branch not in branch_names:
+                        result.error("hep_root_branch_missing", f"{path.name} TTree is missing required branch {branch!r}")
+                return branch_names, [], True
+            arrays = tree_obj.arrays(library="np")
+            cols: dict[str, np.ndarray] = {}
+            for name in branch_names:
+                arr = np.asarray(arrays[name])
+                if arr.ndim != 1:
+                    result.error(
+                        "hep_root_jagged_branch",
+                        f"{path.name} branch {name!r} is multi-dimensional/jagged; declare quantity_type='event_level' for jagged event trees",
+                    )
+                    return [], [], True
+                cols[name] = arr
+            headers, rows = _columns_to_rows(cols, path, result)
+            return headers, rows, False
+
+        if explicit_name:
+            if explicit_name not in objects:
+                result.error("hep_root_object_missing", f"{path.name} has no ROOT object {explicit_name!r}")
+                return [], [], True
+            target_obj = objects[explicit_name]
+            if hasattr(target_obj, "arrays") and hasattr(target_obj, "num_entries"):
+                return _handle_tree(target_obj)
+            if getattr(target_obj, "classname", "").startswith("TGraph"):
+                cols = _extract_tgraph_columns(target_obj)
+                cols[explicit_name] = cols["fY"]
+                for k, sib in objects.items():
+                    if k != explicit_name and getattr(sib, "classname", "").startswith("TGraph"):
+                        fy = np.asarray(sib.member("fY"), dtype=float)
+                        if fy.shape == cols["fY"].shape:
+                            cols[k] = fy
+                headers, rows = _columns_to_rows(cols, path, result)
+                return headers, rows, False
+            if hasattr(target_obj, "axis") and hasattr(target_obj, "values"):
+                th1_siblings = {k: o for k, o in objects.items() if hasattr(o, "axis") and hasattr(o, "values")}
+                headers, rows = _columns_to_rows(_extract_th1_columns(explicit_name, target_obj, th1_siblings), path, result)
+                return headers, rows, False
+            result.error("hep_root_unsupported_layout", f"{path.name} object {explicit_name!r} ({getattr(target_obj, 'classname', 'unknown')}) is not supported")
+            return [], [], True
+
+        trees = {k: o for k, o in objects.items() if hasattr(o, "arrays") and hasattr(o, "num_entries")}
+        if len(trees) == 1:
+            return _handle_tree(next(iter(trees.values())))
+        if len(trees) > 1:
+            for tree_obj in trees.values():
+                if value_col and value_col in [str(b) for b in tree_obj.keys()]:
+                    return _handle_tree(tree_obj)
+
+        tgraphs = {k: o for k, o in objects.items() if getattr(o, "classname", "").startswith("TGraph")}
+        if tgraphs:
+            if len(tgraphs) == 1 and value_col not in tgraphs:
+                only_name, only_graph = next(iter(tgraphs.items()))
+                cols = _extract_tgraph_columns(only_graph)
+                cols[only_name] = cols["fY"]
+                headers, rows = _columns_to_rows(cols, path, result)
+                return headers, rows, False
+            # 多列 TGraph 集合（例如 AMS-02 官方 .root 表，每个 TGraph 的 fY 为一列测量值）。
+            cols = {k: np.asarray(g.member("fY"), dtype=float) for k, g in tgraphs.items()}
+            headers, rows = _columns_to_rows(cols, path, result)
+            return headers, rows, False
+
+        th1s = {k: o for k, o in objects.items() if hasattr(o, "axis") and hasattr(o, "values")}
+        if th1s:
+            primary_name = value_col if value_col in th1s else next(iter(th1s))
+            headers, rows = _columns_to_rows(_extract_th1_columns(primary_name, th1s[primary_name], th1s), path, result)
+            return headers, rows, False
+
+        result.error(
+            "hep_root_unsupported_layout",
+            f"{path.name} contains no recognizable TTree, TH1, or TGraph objects (found: {', '.join(keys[:8])})",
+        )
+        return [], [], True
+
+
 class HepDataContract:
     """Validate HEP measurement tables and their metadata sidecars."""
 
@@ -198,10 +411,11 @@ class HepDataContract:
             if not absolute.is_file():
                 result.error("hep_data_missing", f"HEP data file is missing: data/{data_path.as_posix()}")
                 continue
-            if absolute.suffix.lower() not in {".csv", ".tsv"}:
+            suffix = absolute.suffix.lower()
+            if suffix not in _ALLOWED_DATA_SUFFIXES:
                 result.error(
                     "hep_table_format",
-                    f"HEP measurement input must be CSV or TSV: data/{data_path.as_posix()}",
+                    f"HEP measurement input must be CSV, TSV, or ROOT (.root): data/{data_path.as_posix()}",
                 )
                 continue
 
@@ -221,9 +435,15 @@ class HepDataContract:
             if metadata is None:
                 continue
 
-            self._validate_metadata(metadata, metadata_path, result)
-            headers, rows = _read_table(absolute, result)
-            self._validate_table(metadata, absolute, headers, rows, result)
+            is_root = suffix == ".root"
+            self._validate_metadata(metadata, metadata_path, result, is_root=is_root)
+            if is_root:
+                headers, rows, skip_table_check = _read_root_data(absolute, metadata, result)
+                if not skip_table_check:
+                    self._validate_table(metadata, absolute, headers, rows, result)
+            else:
+                headers, rows = _read_table(absolute, result)
+                self._validate_table(metadata, absolute, headers, rows, result)
 
             try:
                 provenance_rel = _provenance_path(item)
@@ -282,6 +502,8 @@ class HepDataContract:
         metadata: dict[str, Any],
         path: Path,
         result: HepValidationResult,
+        *,
+        is_root: bool = False,
     ) -> None:
         if metadata.get("schema_version") != HEP_METADATA_SCHEMA:
             result.error(
@@ -291,6 +513,10 @@ class HepDataContract:
         if not _required_text(metadata.get("observable")):
             result.error("hep_observable_missing", f"{path.name} observable is required")
 
+        value = metadata.get("value")
+        quantity_type = value.get("quantity_type") if isinstance(value, dict) else None
+        is_event_level = is_root and quantity_type == "event_level"
+
         independent = metadata.get("independent_variable")
         if not isinstance(independent, dict):
             result.error("hep_independent_variable", f"{path.name} independent_variable must be an object")
@@ -298,23 +524,26 @@ class HepDataContract:
             for key in ("name", "unit"):
                 if not _required_text(independent.get(key)):
                     result.error("hep_independent_variable", f"{path.name} independent_variable.{key} is required")
-            if independent.get("binning") not in _ALLOWED_BINNING:
+            allowed_binning = _ALLOWED_ROOT_EVENT_BINNING if is_event_level else _ALLOWED_BINNING
+            if independent.get("binning") not in allowed_binning:
                 result.error(
                     "hep_binning",
-                    f"{path.name} independent_variable.binning must be bin_edges or bin_centers",
+                    f"{path.name} independent_variable.binning must be bin_edges or bin_centers"
+                    + (" (or unbinned for event_level ROOT data)" if is_event_level else ""),
                 )
 
-        value = metadata.get("value")
         if not isinstance(value, dict):
             result.error("hep_value", f"{path.name} value must be an object")
         else:
             for key in ("name", "unit", "column"):
                 if not _required_text(value.get(key)):
                     result.error("hep_value", f"{path.name} value.{key} is required")
-            if value.get("quantity_type") != "differential":
+            allowed_quantity_types = {"differential", "event_level"} if is_root else {"differential"}
+            if quantity_type not in allowed_quantity_types:
                 result.error(
                     "hep_quantity_type",
-                    f"{path.name} value.quantity_type must be 'differential'",
+                    f"{path.name} value.quantity_type must be 'differential'"
+                    + (" or 'event_level'" if is_root else ""),
                 )
 
         uncertainties = metadata.get("uncertainties")
@@ -331,10 +560,11 @@ class HepDataContract:
             for key in ("name", "column", "unit"):
                 if not _required_text(uncertainty.get(key)):
                     result.error("hep_uncertainty_item", f"{path.name} uncertainties[{index}].{key} is required")
-        if "statistical" not in names:
-            result.error("hep_statistical_error_missing", f"{path.name} must declare statistical uncertainty")
-        if "systematic_total" not in names:
-            result.error("hep_systematic_error_missing", f"{path.name} must declare systematic_total uncertainty")
+        if not is_event_level:
+            if "statistical" not in names:
+                result.error("hep_statistical_error_missing", f"{path.name} must declare statistical uncertainty")
+            if "systematic_total" not in names:
+                result.error("hep_systematic_error_missing", f"{path.name} must declare systematic_total uncertainty")
 
         correlations = metadata.get("correlations")
         if not isinstance(correlations, dict) or not isinstance(correlations.get("available"), bool):

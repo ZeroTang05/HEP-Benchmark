@@ -326,6 +326,16 @@ def prepare_paper(target: dict[str, Any], *, cache: Cache, pdf_backend: str = DE
                 entry["columns"] = next(reader)
                 entry["preview"] = list(islice(reader, 3))
                 entry["data_rows"] = len(entry["preview"]) + sum(1 for _row in reader)
+        elif suffix == ".root":
+            import uproot
+
+            with uproot.open(path) as root_file:
+                keys = list(dict.fromkeys(str(k) for k in root_file.keys(cycle=False)))
+                entry["root_object_count"] = len(keys)
+                entry["root_objects"] = [
+                    {"name": k, "classname": getattr(root_file[k], "classname", "TObject")}
+                    for k in keys[:32]
+                ]
         supplements.append(entry)
     result = {
         "schema_version": BUNDLE_SCHEMA, "paper_id": paper_id,
@@ -434,7 +444,12 @@ def stage_paper_bundle(target: dict[str, Any], workspace: Path, task_root: Path)
         shutil.copy2(main / figure["path"], task_root / "target_study/images" / filename)
         index["reference_images"].append({"path": f"task/target_study/images/{filename}", "pages": figure["pages"]})
     (private / "sources").mkdir()
-    guide = ["# Official sources", "", "Use these official CSVs directly with pandas or csv. Extracted PDF tables are cross-check material.", ""]
+    guide = [
+        "# Official sources",
+        "",
+        "Prefer official `.root` measurement files (via `mcp__root__*` tools / PyROOT) when available so tasks preserve native CERN ROOT structures; otherwise use official CSVs directly with pandas or csv. Extracted PDF tables are cross-check material.",
+        "",
+    ]
     for number, supplement in enumerate(bundle["supplements"], 1):
         source = Path(supplement["path"])
         if sha256_file(source) != supplement["sha256"]:
@@ -449,6 +464,28 @@ def stage_paper_bundle(target: dict[str, Any], workspace: Path, task_root: Path)
                 f"## {supplement['title']}", f"File: `{relative}`", f"Source: {supplement['url']}",
                 "Columns: " + json.dumps(supplement["columns"], ensure_ascii=False),
                 "First rows: " + json.dumps(supplement["preview"], ensure_ascii=False), "",
+            ])
+        elif supplement["format"] == "root":
+            root_objects = supplement.get("root_objects")
+            root_count = supplement.get("root_object_count")
+            if root_objects is None:
+                import uproot
+
+                with uproot.open(source) as root_file:
+                    keys = list(dict.fromkeys(str(k) for k in root_file.keys(cycle=False)))
+                    root_count = len(keys)
+                    root_objects = [
+                        {"name": k, "classname": getattr(root_file[k], "classname", "TObject")}
+                        for k in keys[:32]
+                    ]
+            entry["root_object_count"] = root_count
+            entry["root_objects"] = root_objects
+            guide.extend([
+                f"## {supplement['title']} (CERN ROOT)",
+                f"File: `{relative}`",
+                f"Source: {supplement['url']}",
+                f"ROOT objects ({root_count} total): " + json.dumps(root_objects, ensure_ascii=False),
+                "",
             ])
         if "assets_dir" in supplement:
             extracted = Path(supplement["assets_dir"])

@@ -5,6 +5,9 @@ import hashlib
 import json
 from pathlib import Path
 
+import numpy as np
+import uproot
+
 from researchfactory.taskgen.tasks.researchclawbench.contract import CONTRACT
 from researchfactory.taskgen.tasks.researchclawbench.hep_evaluator import CONTRACT as HEP_EVALUATOR
 from researchfactory.__main__ import main
@@ -307,3 +310,225 @@ def test_hep_score_command_writes_machine_readable_report(tmp_path: Path, capsys
     assert exit_code == 0
     assert json.loads(report.read_text(encoding="utf-8"))["score"] == 1.0
     assert json.loads(capsys.readouterr().out)["passed"] is True
+
+
+def _attach_root_contract(data: Path, root_file: Path, metadata: dict[str, object]) -> None:
+    _write_json(data / f"{root_file.stem}.metadata.json", metadata)
+    _write_json(
+        data / "source_provenance.json",
+        {
+            "schema_version": "researchfactory.hep_source_provenance.v1",
+            "files": [
+                {
+                    "path": root_file.name,
+                    "sha256": hashlib.sha256(root_file.read_bytes()).hexdigest(),
+                    "source_url": f"https://example.invalid/ams/{root_file.name}",
+                    "source_type": "supplementary_measurement",
+                }
+            ],
+        },
+    )
+    _write_json(
+        data.parent / "task_info.json",
+        {
+            "task": "Analyze the supplied CERN ROOT dataset and report fitted parameters.",
+            "hep_data_contract": "v1",
+            "hep_task": {
+                "primary_task_type": "spectrum_fit",
+                "secondary_task_types": [],
+                "observable": str(metadata["observable"]),
+                "independent_variable": "rigidity_GV",
+                "required_inputs": [root_file.name],
+                "required_outputs": ["fit_parameters"],
+                "difficulty": "applied",
+            },
+            "data": [
+                {
+                    "name": root_file.name,
+                    "path": f"./data/{root_file.name}",
+                    "type": "measurement_data",
+                    "metadata": f"./data/{root_file.stem}.metadata.json",
+                    "provenance": "./data/source_provenance.json",
+                }
+            ],
+        },
+    )
+    evaluator = data.parent / "target_study" / "evaluator"
+    evaluator.mkdir(exist_ok=True)
+    _write_json(
+        evaluator / "schema.json",
+        {
+            "schema_version": "researchfactory.hep_evaluator.v1",
+            "required_outputs": [
+                {
+                    "path": "fit_parameters.json",
+                    "format": "json",
+                    "description": "Fitted parameters.",
+                    "required_keys": ["slope"],
+                }
+            ],
+            "numeric_checks": [
+                {
+                    "name": "slope",
+                    "output": "fit_parameters.json",
+                    "json_pointer": "/slope",
+                    "reference": "ref_slope",
+                    "abs_tolerance": 0.1,
+                }
+            ],
+        },
+    )
+    _write_json(
+        evaluator / "reference.json",
+        {
+            "schema_version": "researchfactory.hep_evaluator_reference.v1",
+            "values": {"ref_slope": -2.7},
+        },
+    )
+
+
+def test_valid_hep_root_ttree_measurement_passes(tmp_path: Path) -> None:
+    root = tmp_path / "task"
+    data, csv_file = _base_package(root, rows="bin_low,bin_high,flux,stat_error,syst_error\n1,2,10,0.2,0.5\n")
+    csv_file.unlink()
+    root_path = data / "observable.root"
+    with uproot.recreate(root_path) as handle:
+        handle["measurements"] = {
+            "bin_low": np.array([1.0, 2.0, 4.0], dtype=np.float64),
+            "bin_high": np.array([2.0, 4.0, 8.0], dtype=np.float64),
+            "flux": np.array([10.5, 5.2, 1.9], dtype=np.float64),
+            "stat_error": np.array([0.2, 0.15, 0.08], dtype=np.float64),
+            "syst_error": np.array([0.4, 0.25, 0.11], dtype=np.float64),
+        }
+    metadata = _valid_metadata()
+    metadata["root_object"] = "measurements"
+    _attach_root_contract(data, root_path, metadata)
+
+    result = CONTRACT.validate(root)
+
+    assert result.ok, [issue.message for issue in result.errors]
+
+
+def test_valid_hep_root_th1_histograms_pass(tmp_path: Path) -> None:
+    root = tmp_path / "task"
+    data, csv_file = _base_package(root, rows="bin_low,bin_high,flux,stat_error,syst_error\n1,2,10,0.2,0.5\n")
+    csv_file.unlink()
+    root_path = data / "spectrum.root"
+    edges = np.array([1.0, 2.0, 5.0, 10.0], dtype=np.float64)
+    with uproot.recreate(root_path) as handle:
+        handle["h_flux"] = (np.array([20.0, 9.5, 3.1], dtype=np.float64), edges)
+        handle["h_stat"] = (np.array([0.5, 0.3, 0.12], dtype=np.float64), edges)
+        handle["h_sys"] = (np.array([0.8, 0.4, 0.18], dtype=np.float64), edges)
+    metadata = _valid_metadata()
+    metadata["root_object"] = "h_flux"
+    metadata["value"] = {
+        "name": "flux",
+        "unit": "m^-2 s^-1 sr^-1 GV^-1",
+        "column": "h_flux",
+        "quantity_type": "differential",
+    }
+    metadata["uncertainties"] = [
+        {"name": "statistical", "column": "h_stat", "unit": "same_as_value"},
+        {"name": "systematic_total", "column": "h_sys", "unit": "same_as_value"},
+    ]
+    _attach_root_contract(data, root_path, metadata)
+
+    result = CONTRACT.validate(root)
+
+    assert result.ok, [issue.message for issue in result.errors]
+
+
+def test_valid_hep_root_event_level_ttree_passes(tmp_path: Path) -> None:
+    root = tmp_path / "task"
+    data, csv_file = _base_package(root, rows="bin_low,bin_high,flux,stat_error,syst_error\n1,2,10,0.2,0.5\n")
+    csv_file.unlink()
+    root_path = data / "events.root"
+    with uproot.recreate(root_path) as handle:
+        handle["Events"] = {
+            "rigidity": np.array([12.4, 18.9, 45.2, 63.1], dtype=np.float64),
+            "weight": np.array([1.0, 0.98, 1.02, 0.95], dtype=np.float64),
+        }
+    metadata = {
+        "schema_version": "researchfactory.hep_data_metadata.v1",
+        "root_object": "Events",
+        "observable": "selected_events",
+        "independent_variable": {
+            "name": "rigidity",
+            "unit": "GV",
+            "binning": "unbinned",
+            "columns": {"center": "rigidity"},
+        },
+        "value": {
+            "name": "event_weight",
+            "unit": "count",
+            "column": "weight",
+            "quantity_type": "event_level",
+        },
+        "uncertainties": [],
+        "correlations": {"available": False, "assumption": "independent Poisson events"},
+        "missing_value_policy": "null_is_missing",
+        "positive_value_required_for_log_fit": False,
+    }
+    _attach_root_contract(data, root_path, metadata)
+
+    result = CONTRACT.validate(root)
+
+    assert result.ok, [issue.message for issue in result.errors]
+
+
+def test_corrupted_root_file_fails_fast(tmp_path: Path) -> None:
+    root = tmp_path / "task"
+    data, csv_file = _base_package(root, rows="bin_low,bin_high,flux,stat_error,syst_error\n1,2,10,0.2,0.5\n")
+    csv_file.unlink()
+    bad_root = data / "corrupted.root"
+    bad_root.write_bytes(b"not a valid cern root binary")
+    _attach_root_contract(data, bad_root, _valid_metadata())
+
+    codes = {issue.code for issue in CONTRACT.validate(root).errors}
+
+    assert "hep_root_parse" in codes
+
+
+def test_real_cached_ams02_tgraph_root_passes_contract(tmp_path: Path) -> None:
+    import shutil
+
+    cached = (
+        Path(__file__).resolve().parents[3]
+        / ".cache/researchfactory-mineru-rebuild-20261118/v2/papers/sources/fe8cb380171ef68dec8d.root"
+    )
+    if not cached.is_file():
+        return
+    root = tmp_path / "task"
+    data, csv_file = _base_package(root, rows="bin_low,bin_high,flux,stat_error,syst_error\n1,2,10,0.2,0.5\n")
+    csv_file.unlink()
+    staged_root = data / "tables-smi-smxxi.root"
+    shutil.copy2(cached, staged_root)
+    metadata = {
+        "schema_version": "researchfactory.hep_data_metadata.v1",
+        "observable": "he4_flux_time_series",
+        "independent_variable": {
+            "name": "rigidity",
+            "unit": "GV",
+            "binning": "bin_edges",
+            "group_by": ["column0"],
+            "columns": {"low": "column1", "high": "column2"},
+        },
+        "value": {
+            "name": "he4_flux",
+            "unit": "m^-2 sr^-1 s^-1 GV^-1",
+            "column": "column3",
+            "quantity_type": "differential",
+        },
+        "uncertainties": [
+            {"name": "statistical", "column": "column4", "unit": "m^-2 sr^-1 s^-1 GV^-1"},
+            {"name": "systematic_total", "column": "column5", "unit": "m^-2 sr^-1 s^-1 GV^-1"},
+        ],
+        "correlations": {"available": False, "assumption": "diagonal per Bartels rotation"},
+        "missing_value_policy": "null_is_missing",
+        "positive_value_required_for_log_fit": True,
+    }
+    _attach_root_contract(data, staged_root, metadata)
+
+    result = CONTRACT.validate(root)
+
+    assert result.ok, [issue.message for issue in result.errors]
