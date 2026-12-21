@@ -108,3 +108,57 @@
   - 全量单元测试 `pytest` **102 passed**；6 项沙箱实机隔离探针全部通过（`hidden_dir_visible=false`、`real_key_leaked_in_env=false`、`task_readonly_enforced=true`、`external_web_blocked=true`、`vault_llm_http_status=200`、原生 `PyROOT` 读取 `3871` 点无误）；
   - 出题代理真实调用 `mcp__root__inspect_file`、`mcp__root__run_root_code`、`mcp__root__run_rdataframe` 生成原生 CERN ROOT `TTree` 题包 `he-ratio-rigidity-powerlaw`（`data/he_flux_periods.root`，`546` 行 × `13` 分支，参考谱指数 `-0.2913`），`validate_package` 零错误零警告通过，独立 `Reviewer` 以 `accepted` 通过；
   - `OpenSandbox` 强隔离 `Solver`（`Sage-A1.5`）在沙箱内调用 `mcp__root__inspect_file`、`mcp__root__list_branches`、`mcp__root__read_branches` 完整产出 JSON、图像与分析报告，确定性数值评分获得满分 **`1.0000`（`passed=true`）**，`Judge` 产出完整原子化评分（`rubric_score=0.64`）与轨迹门控核查报告，退出后实测零残留容器（`Lingering sandbox containers: []`）。
+
+## 2026-12-21
+
+### 将评测后端从 OpenSandbox 迁移至 Harbor
+
+- **目标技术栈与确定性决策**：
+  - **评测框架**：采用开源框架 `harbor-framework/harbor`（PyPI 现成包 `harbor==0.30.0`，Apache-2.0 协议，由 Terminal-Bench 团队维护的容器化智能体评测框架），统一接管沙箱生命周期、并发调度（`--n-concurrent`）、网络隔离与验证器（Verifier）执行。
+  - **Python 环境统一升级至 3.12**：`harbor==0.30.0` 要求 `Python >= 3.12`。已核验当前项目全部依赖（`omegaconf`、`root-mcp==0.3.2`、`uproot`、`pymupdf`、`pymupdf4llm`、`numpy`、`pandas`、`scipy`、`matplotlib`、`pillow`、`requests`、`PyYAML`、`python-dotenv`、`pytest`）均提供 Python 3.12 预编译安装包（wheel），且本机已安装 `cpython-3.12.16`。直接升级 `pyproject.toml` 至 `requires-python = ">=3.12,<3.13"` 并与 Harbor 共用同一 `.venv`，直接导入 Harbor Python SDK（`Job`、`JobConfig`、`BaseInstalledAgent`）并通过 `--agent-import-path` 注册自定义代理。
+  - **统一复用 ROOT 基础镜像并同步升级 `dsh` 至 `0.3.0-rc.4`**：继续复用已构建的 `hep-root-sandbox:latest`（内置 CERN ROOT `6.30/02` + `PyROOT`、`root-mcp==0.3.2`、`uproot==5.7.7` 与满足新版要求的 Node.js `v24.24.0`），在重建镜像时一并补充 `pymupdf`（供验证器校验图表可读性）并将 `@deepseek-ai/dsh`、`@deepseek-ai/dsh-tools`、`@deepseek-ai/dsh-web` 升级至 `0.3.0-rc.4`（解锁 `apply_patch` 补丁编辑、非法工具参数自动重试与上下文工具输出裁剪/图片卸载），本机 `.env.runtime` 同步指向 `/opt/homebrew/bin/node`（`v26.14.0`），实现一次重建同时完成两项升级。
+  - **分层隔离与防作弊边界**：解题阶段容器内仅存在只读公开输入（`/workspace/task`、`output_contract.json`），网络采用 Harbor `network_mode = "allowlist"`（域名白名单，Docker 后端由内置 `gost` 出口控制边车强制放行当前模型推理域名并阻断其余外网）；验证阶段由 Harbor 在代理退出后注入 `tests/`（含隐藏参考值与校验脚本），在 `network_mode = "no-network"`（完全断网）下执行评分并输出 `/logs/verifier/reward.json` 与 `evaluation.json`，确保解题期间 `target_study/` 物理不可见。
+
+```mermaid
+flowchart LR
+    A["reviewed/ 已审校题包\n(RCB 格式)"] --> B["HEP-Harbor 导出器\n(hep_harbor.py)"]
+    B --> C["标准 Harbor 题包\ntask.toml / instruction.md\nenvironment/ / tests/ / solution/"]
+    C --> D["Harbor 调度引擎\n(--env docker / daytona / modal\n--n-concurrent N)"]
+    D --> E["解题沙箱容器\n(hep-root-sandbox:latest\nDeepSeekHarnessHarborAgent + root-mcp\nnetwork_mode=allowlist)"]
+    E --> F["验证阶段 Verifier\n(退出后挂载 tests/test.sh\nnetwork_mode=no-network\n输出 reward.json + evaluation.json)"]
+    F --> G["产物回收与兼容映射\n(solution/ + deepseek_harness_events.jsonl\n+ trajectory.json + evaluation.json)"]
+    G --> H["下游科研评估管线\n(hep_trace_metrics + hep_judge v4\n+ hep_batch_report)"]
+```
+
+| 现有 OpenSandbox 组件 | Harbor 迁移目标 | 涉及文件 |
+| --- | --- | --- |
+| `opensandbox==1.3.0` + `opensandbox-server==1.3.0` | `harbor==0.30.0`（升级 `requires-python = ">=3.12,<3.13"`） | `pyproject.toml`、`uv.lock` |
+| `hep_opensandbox.py` 本地控制面与容器编排 | `hep_harbor.py`（RCB→Harbor 导出器 + `Job`/`JobConfig` 调度与产物回流） | 新增 `sources/ResearchFactory/researchfactory/taskgen/tasks/researchclawbench/hep_harbor.py` |
+| 容器内直调 `run_task.mjs`（硬编码命令） | `DeepSeekHarnessHarborAgent(BaseInstalledAgent)`（原生集成 + 开放 Harbor 第三方内置代理） | 新增 `sources/ResearchFactory/researchfactory/taskgen/agents/hep_harbor_agent.py` |
+| 宿主机侧 `hep_evaluator.py` 事后单独评分 | Harbor `tests/test.sh` 内置确定性评分，输出 `/logs/verifier/reward.json` 与 `evaluation.json` | 导出目录 `tests/test.sh`、`tests/hep_verify.py`、更新 `runtime/root-sandbox/Dockerfile` |
+| `sandbox="opensandbox"` 调度分支与清理钩子 | `sandbox="harbor"` 调度分支（透传 `--env` 与 `--n-concurrent`），支持单命令批量导出与评测 | `deepseek_harness.py`、`hep_assessment.py`、`scripts/run_hep_solver_batch.py`、`__main__.py`、`scripts/export_harbor_tasks.py` |
+| `@deepseek-ai/dsh==0.2.2-rc.1` 运行时与自定义插件 | 升级至 `0.3.0-rc.4`，适配 `AgentToolRegistry` 与扁平化 `startActivation` 参数 | `runtime/deepseek-harness/package.json`、`package-lock.json`、`research_services.mjs`、`build_task_series.mjs`、`.env.runtime`、`runtime/root-sandbox/Dockerfile` |
+
+- **分阶段迁移落地清单**：
+  - [X] **阶段 1：升级 Python 3.12 环境、安装 Harbor、升级 `dsh` 至 `0.3.0-rc.4` 并重建基础镜像**
+    - 已将 `pyproject.toml` 升级至 `requires-python = ">=3.12,<3.13"`、`.python-version` 切换至 `3.12` 并锁定 `harbor==0.30.0`（实测 `Python 3.12.16`、`harbor --version` 输出 `0.30.0`）。
+    - 已将 `runtime/deepseek-harness/package.json` 中 `@deepseek-ai/dsh`、`@deepseek-ai/dsh-tools`、`@deepseek-ai/dsh-web` 升级至 `0.3.0-rc.4` 并刷新 `package-lock.json`（738 个锁条目零异常）；`.env.runtime` 指向 `/opt/homebrew/bin/node`（`v26.14.0`）；完成 `research_services.mjs`（单参数 `ctx.tools.register`）与 `build_task_series.mjs`（`AgentToolRegistry` + `agent/created` 监听 + 扁平化 `startActivation`）适配。
+    - 已更新 `runtime/root-sandbox/Dockerfile` 补装 `pymupdf>=1.24` 并打入 `dsh 0.3.0-rc.4`，重建 `hep-root-sandbox:latest` 并于容器内实测通过（ROOT `6.30/02`、`pymupdf`、`dsh 0.3.0-rc.4`）。
+  - [X] **阶段 2：实现 HEP（RCB）→ 标准 Harbor 题包导出器**
+    - 已实现 `sources/ResearchFactory/researchfactory/taskgen/tasks/researchclawbench/hep_harbor.py`、`hep_harbor_verify.py`、独立脚本 `scripts/export_harbor_tasks.py` 与 `researchfactory hep-export-harbor` 子命令：支持单题与批量导出 `instruction.md`、`task.toml`（导出期通过 Harbor `TaskConfig.model_validate` 强校验）、`environment/`（只读公开输入、`target_study/` 零暴露）、自包含 `tests/`（先核验 `public_manifest.json` 哈希防篡改，再复用 `hep_evaluator.py` 写出 `/logs/verifier/evaluation.json` 与纯有限数值 `/logs/verifier/reward.json`）及可选 `solution/solve.sh` 正对照脚本。
+  - [X] **阶段 3：实现自定义 Harbor Agent 适配器并完整保留 `root-mcp` 与多代理能力**
+    - 已实现 `sources/ResearchFactory/researchfactory/taskgen/agents/hep_harbor_agent.py`（`DeepSeekHarnessHarborAgent` 继承 `BaseInstalledAgent`，声明 `base_url`、`atif`、`reasoning_effort`、`mcp_servers` 能力），容器内直调预装 `run_task.mjs` 并保留 `mcp__root__*` 工具调用与原始 `deepseek_harness_events.jsonl`，自动转换写出通过 Harbor Pydantic 校验的 ATIF `trajectory.json`；收紧 `resolve_docker_upstream_proxy()`，仅在显式配置 `HEP_SANDBOX_UPSTREAM_PROXY` 时启用代理，默认经 Harbor `nftables + gost` 白名单直连推理端点。
+  - [X] **阶段 4：对接现有评测编排、LLM Judge 与批量汇总管线**
+    - 已在 `hep_harbor.py` 中实现 `run_in_harbor()`、`run_harbor_batch()` 与 `collect_harbor_trial_outputs()`，通过 Harbor Python SDK（`Job.create` / `JobConfig`）运行并自动回收 `solution/`、`deepseek_harness_events.jsonl`、`trajectory.json`、`harbor_evaluation.json` 与 `harbor_trial/`；已更新 `deepseek_harness.py`、`hep_assessment.py` 与 `scripts/run_hep_solver_batch.py` 默认切至 `--sandbox harbor`（支持 `--env docker|daytona|modal`）。
+  - [X] **阶段 5：执行 3 题小规模端到端试实验验收（通过后再清理旧后端与放量）**
+    - 产物归档于 `runs/20261221-harbor-dsh030-pilot/`，全部验收项实测通过：
+      - **`dsh 0.3.0-rc.4` 路由与插件烟雾校验**：`Sage-A1.5` 路由（`ok=True`）、`MiniMax-M3.1-Flash` 路由（`ok=True`）及 `Builder` 双自定义插件加载（`{"read_pdf": true, "add_related_pdf": true, "build_task_series": true}`）全部一次通过。
+      - **基准对照校验**：`.root` 题 `he-ratio-rigidity-powerlaw` 执行 `harbor run --agent oracle --env docker` 获满分 `reward=1.0`（`deterministic_passed=1`、`public_inputs_intact=1`），`--agent nop` 获 `reward=0.0`。
+      - **实机隔离探针验收**：Harbor Docker 沙箱实测 `tests_dir_visible=false`、`target_study_visible=false`、`task_readonly_bits_enforced=true`、`external_web_blocked=true`、`allowlisted_llm_tls_ok=true`（`TLSv1.2`）、原生 `PyROOT` 读入 `546` 条事例；强制篡改 `output_contract.json` 触发 Verifier 防篡改归零（`public_inputs_intact=0`、`reward=0.0`）；全程零残留容器（`lingering_containers=[]`）。
+      - **3 题真机 Harbor Solver + Judge 贯通验收**（`MiniMax-M3.1-Flash`，`--sandbox harbor --env docker`）：
+        - `he-ratio-rigidity-powerlaw`（原生 `.root`）：`det_score=1.0000`、`passed=True`、`rubric=1.000`、`assess=accepted`、`full=True`、`gates=0`，容器内真实调用 `mcp__root__get_server_info` / `inspect_file` / `list_branches` / `list_files`，ATIF `trajectory.json` 合法（72 步），Harbor 与宿主机 `hep-score` 逐字段一致；
+        - `boron-ratio-differential-hardening`（AMS-02 CSV + 图）：`det_score=1.0000`、`passed=True`、`rubric=1.000`、`gates=0`，ATIF 合法（65 步），与宿主机评分逐字段一致；
+        - `measure-the-change-in-slope`（AMS-02 CSV + 图）：`det_score=1.0000`、`passed=True`、`rubric=1.000`、`assess=accepted`、`full=True`、`gates=0`，ATIF 合法（80 步），与宿主机评分逐字段一致。
+  - [X] **阶段 6：彻底退场 OpenSandbox 并补齐测试与文档**
+    - 已删除 `hep_opensandbox.py`、`test_hep_opensandbox.py`、`.cache/opensandbox/` 及 `opensandbox/execd`、`opensandbox/egress` 本地镜像，并移除 `pyproject.toml`、`deepseek_harness.py`、`hep_assessment.py`、`scripts/run_hep_solver_batch.py` 中的全部 OpenSandbox 引用（`rg` 核查 `0` 命中），已重锁 `uv.lock` 并卸载 28 个冗余依赖。
+    - 已新增 `sources/ResearchFactory/tests/test_hep_harbor.py` 并更新 `test_taskgen_deepseek_harness.py`，全量 `.venv/bin/python -m pytest` 全部通过，实测零残留 Docker 容器。
