@@ -21,6 +21,7 @@
 | 核对数据、输出格式与评分约定 | [题包规范](sources/ResearchFactory/researchfactory/taskgen/tasks/researchclawbench/hep_protocol.md) |
 | 看单篇案例和历史试跑 | [单篇案例](docs/HEP_TASKGEN_CASE_ZH.md) · [早期试跑记录](docs/HEP_TASKGEN_ITERATIONS_ZH.md) |
 | 查找代码分工和开发约定 | [流程设计](docs/RCB_HEP_DEEPSEEK_HARNESS_DESIGN.md) · [项目维护规范](sources/ResearchFactory/AGENTS.md) |
+| 了解 CERN ROOT 工具与 Harbor 沙箱接入细节 | [ROOT 工具与 Harbor 沙箱接入说明](docs/ROOT_HARBOR_INTEGRATION_ZH.md) |
 
 ## 工作流
 
